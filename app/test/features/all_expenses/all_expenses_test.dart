@@ -280,6 +280,21 @@ void main() {
       await closeApp(tester, db);
     });
 
+    testWidgets("a screen reader can open the month pop-up from the month's name", (tester) async {
+      final handle = tester.ensureSemantics();
+      final db = await sampleDatabase(tester);
+      await pumpApp(tester, db: db, location: Routes.allExpenses);
+      await boardHeight(tester, 1400);
+
+      final card = find.bySemanticsLabel(RegExp('^Choose month, October 2026'));
+      expect(tester.getSemantics(card), containsSemantics(isButton: true, hasTapAction: true));
+      tester.semantics.tap(find.semantics.byLabel(RegExp('^Choose month, October 2026')));
+      await settle(tester);
+      expect(find.text('Month to show'), findsOneWidget);
+      handle.dispose();
+      await closeApp(tester, db);
+    });
+
     testWidgets('a month with nothing says so', (tester) async {
       final db = openTestDatabase();
       await pumpApp(tester, db: db, location: Routes.allExpenses);

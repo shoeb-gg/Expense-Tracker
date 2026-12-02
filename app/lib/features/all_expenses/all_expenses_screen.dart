@@ -288,6 +288,9 @@ class _MonthCard extends StatelessWidget {
               button: true,
               liveRegion: true,
               label: 'Choose month, $label: $total, $note',
+              // The tap is named here too: excludeSemantics hides the
+              // detector's own from screen readers.
+              onTap: onLabel,
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
