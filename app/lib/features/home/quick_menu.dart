@@ -6,16 +6,18 @@ import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
 
 /// The choices of the menu shown when an expense is held on Home.
-enum QuickAction { edit, delete, details }
+enum QuickAction { edit, delete, details, budget }
 
 /// Holding an expense on Home (NewQuickMenu board): the row lifts above a
 /// light scrim and a 200 px menu with Edit, Delete and Details opens under
 /// it, right-aligned with the row (above it when there is no room below).
+/// With [budget] (its category has a budget) "Budget" follows Details.
 /// [rowRect] is the row's box on screen and [row] draws its lifted copy.
 Future<QuickAction?> showQuickMenu(
   BuildContext context, {
   required Rect rowRect,
   required Widget row,
+  bool budget = false,
 }) {
   final c = context.colors;
   return showGeneralDialog<QuickAction>(
@@ -25,25 +27,25 @@ Future<QuickAction?> showQuickMenu(
     barrierLabel: 'Close',
     barrierColor: c.scrimMenu,
     transitionDuration: const Duration(milliseconds: 160),
-    pageBuilder: (ctx, _, _) => _QuickMenuLayer(rowRect: rowRect, row: row),
+    pageBuilder: (ctx, _, _) => _QuickMenuLayer(rowRect: rowRect, row: row, budget: budget),
     transitionBuilder: (ctx, animation, _, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return FadeTransition(opacity: curved, child: child);
     },
   );
 }
 
 const double _menuWidth = 200;
-const double _menuHeight = 6 + 48 * 3 + 6;
+
+/// The menu's height with [items] choices.
+double _menuHeight(int items) => 6 + 48.0 * items + 6;
 
 class _QuickMenuLayer extends StatelessWidget {
-  const _QuickMenuLayer({required this.rowRect, required this.row});
+  const _QuickMenuLayer({required this.rowRect, required this.row, required this.budget});
 
   final Rect rowRect;
   final Widget row;
+  final bool budget;
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +53,9 @@ class _QuickMenuLayer extends StatelessWidget {
     final media = MediaQuery.of(context);
     final screen = media.size;
     final bottomLimit = screen.height - media.viewPadding.bottom - 16;
+    final menuHeight = _menuHeight(budget ? 4 : 3);
     final below = rowRect.bottom + 8;
-    final top = below + _menuHeight <= bottomLimit
-        ? below
-        : rowRect.top - 8 - _menuHeight;
+    final top = below + menuHeight <= bottomLimit ? below : rowRect.top - 8 - menuHeight;
     return Stack(
       children: [
         Positioned.fromRect(
@@ -65,9 +66,7 @@ class _QuickMenuLayer extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c.pop,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  cssShadow(y: 10, blur: 28, color: c.shadowMd),
-                ],
+                boxShadow: [cssShadow(y: 10, blur: 28, color: c.shadowMd)],
               ),
               child: ExcludeSemantics(child: row),
             ),
@@ -104,15 +103,19 @@ class _QuickMenuLayer extends StatelessWidget {
                       icon: Symbols.delete_rounded,
                       label: 'Delete',
                       destructive: true,
-                      onTap: () =>
-                          Navigator.of(context).pop(QuickAction.delete),
+                      onTap: () => Navigator.of(context).pop(QuickAction.delete),
                     ),
                     _MenuItem(
                       icon: Symbols.info_rounded,
                       label: 'Details',
-                      onTap: () =>
-                          Navigator.of(context).pop(QuickAction.details),
+                      onTap: () => Navigator.of(context).pop(QuickAction.details),
                     ),
+                    if (budget)
+                      _MenuItem(
+                        icon: Symbols.data_usage_rounded,
+                        label: 'Budget',
+                        onTap: () => Navigator.of(context).pop(QuickAction.budget),
+                      ),
                   ],
                 ),
               ),
@@ -125,12 +128,7 @@ class _QuickMenuLayer extends StatelessWidget {
 }
 
 class _MenuItem extends StatelessWidget {
-  const _MenuItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.destructive = false,
-  });
+  const _MenuItem({required this.icon, required this.label, required this.onTap, this.destructive = false});
 
   final IconData icon;
   final String label;

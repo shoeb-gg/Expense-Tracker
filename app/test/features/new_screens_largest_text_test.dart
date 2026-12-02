@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spill_the_bills/core/days.dart';
+import 'package:spill_the_bills/data/budgets_repo.dart';
 import 'package:spill_the_bills/data/db.dart';
 import 'package:spill_the_bills/features/home/pocket_button.dart';
 import 'package:spill_the_bills/router.dart';
@@ -10,10 +12,11 @@ import '../support/reminder_samples.dart';
 import '../support/shots.dart';
 import '../support/text_fit.dart';
 
-/// Reminders, Occasions, All expenses and the emoji picker at the largest
-/// text size on a 360 x 780 phone: nothing overflows and no text is cut.
-/// A long name the user typed may end in "…" (as pocket names and expense
-/// titles do everywhere); the app's own words and every figure show whole.
+/// Reminders, Occasions, All expenses, the emoji picker and the budget page
+/// at the largest text size on a 360 x 780 phone: nothing overflows and no
+/// text is cut. A long name the user typed may end in "…" (as pocket names
+/// and expense titles do everywhere); the app's own words and every figure
+/// show whole.
 void main() {
   setUpAll(loadShotFonts);
 
@@ -25,6 +28,7 @@ void main() {
     final db = await sampleDatabase(tester);
     await tester.runAsync(() => fillSampleReminders(db));
     await tester.runAsync(() => fillSampleOccasions(db));
+    await tester.runAsync(() => BudgetsRepo(db).set(1, 2, 600000));
     await pumpApp(
       tester,
       db: db,
@@ -71,6 +75,10 @@ void main() {
     'New category (the emoji card)': Routes.newCategory,
     'New pocket (the emoji card)': Routes.newPocket,
     'All emojis': Routes.emojis,
+    // Snacks has a budget (set in open()); Health has none.
+    'a budget page': Routes.budget(2),
+    'a budget page, an earlier month': Routes.budget(2, day: dayOf(2026, 9, 1)),
+    'a budget page with no budget': Routes.budget(10),
   };
 
   for (final MapEntry(key: what, value: location) in screens.entries) {

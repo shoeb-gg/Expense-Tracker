@@ -115,8 +115,11 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     // under the name once there are two or more pockets.
     final pockets = ref.watch(pocketsProvider).value ?? const <Pocket>[];
     // An occasion is always named: it is never the pocket in use.
-    final shown = (ref.watch(placesProvider).value ?? const <int, Pocket>{})[pocketId];
-    final pocketLine = pocketLabel(shown?.groupId != null ? shown : pocketWhenSeveral(pockets, shown));
+    final shown =
+        (ref.watch(placesProvider).value ?? const <int, Pocket>{})[pocketId];
+    final pocketLine = pocketLabel(
+      shown?.groupId != null ? shown : pocketWhenSeveral(pockets, shown),
+    );
 
     final range = _range(today);
     final y = yearOfDay(range.from);
@@ -145,15 +148,15 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     final expenses = lastPast < range.from
         ? const <Expense>[]
         : ref
-            .watch(
-              categoryExpensesProvider((
-                pocketId: pocketId,
-                categoryId: category.id,
-                from: range.from,
-                to: lastPast,
-              )),
-            )
-            .value;
+              .watch(
+                categoryExpensesProvider((
+                  pocketId: pocketId,
+                  categoryId: category.id,
+                  from: range.from,
+                  to: lastPast,
+                )),
+              )
+              .value;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -233,9 +236,14 @@ class _Header extends StatelessWidget {
                   // tile goes first when the name would need less than that
                   // with it, and altogether when there is no room for it.
                   const tileRoom = 28 + 8;
-                  final natural = titleWidth(context, category.name, AppText.screenTitle);
+                  final natural = titleWidth(
+                    context,
+                    category.name,
+                    AppText.screenTitle,
+                  );
                   var tile = box.maxWidth >= 64;
-                  if (tile && (box.maxWidth - tileRoom) / natural < _minTitleScale) {
+                  if (tile &&
+                      (box.maxWidth - tileRoom) / natural < _minTitleScale) {
                     tile = false;
                   }
                   final name = Row(
@@ -368,7 +376,8 @@ class _Body extends ConsumerWidget {
         : dayColumns(range.from, range.to, today, ticks, index.dayTotal);
     final color = context.categoryColor(category.color);
 
-    final sorted = [...expenses]..sort((p, q) {
+    final sorted = [...expenses]
+      ..sort((p, q) {
         if (byDate) {
           if (p.day != q.day) return q.day - p.day;
           return q.createdAt.compareTo(p.createdAt);
@@ -390,9 +399,7 @@ class _Body extends ConsumerWidget {
               label: 'Spent on ${category.name}',
               averageLabel: byYear ? 'Monthly average' : 'Daily average',
               total: fmt.format(total),
-              average: average == null
-                  ? '—'
-                  : fmt.formatWhole(average.round()),
+              average: average == null ? '—' : fmt.formatWhole(average.round()),
               averageIsNa: average == null,
               entries: fmt.count(expenses.length),
             ),
@@ -406,9 +413,9 @@ class _Body extends ConsumerWidget {
                   keyLine: total == 0
                       ? 'Nothing spent in this period.'
                       : average == null
-                          ? 'No full month yet in ${yearOfDay(range.from)}'
-                          : 'Dashed line = average '
-                              '${fmt.formatWhole(average.round())}',
+                      ? 'No full month yet in ${yearOfDay(range.from)}'
+                      : 'Dashed line = average '
+                            '${fmt.formatWhole(average.round())}',
                 ),
                 const SizedBox(height: 12),
                 ColumnChart(
@@ -423,7 +430,8 @@ class _Body extends ConsumerWidget {
                   onPin: onPin,
                   padTop: ColumnChart.categoryPadTop,
                   plotHeight: ColumnChart.categoryPlotHeight,
-                  semanticLabel: 'Column chart of '
+                  semanticLabel:
+                      'Column chart of '
                       '${byYear ? 'monthly' : 'daily'} spending on '
                       '${category.name}',
                 ),
@@ -434,8 +442,8 @@ class _Body extends ConsumerWidget {
                     total == 0
                         ? emptyColumnsHint(byMonth: byYear)
                         : byYear
-                            ? 'Tap a column to see that month.'
-                            : 'Tap a column to see that day.',
+                        ? 'Tap a column to see that month.'
+                        : 'Tap a column to see that day.',
                     style: ChartText.hint(c),
                   ),
                 ),
@@ -480,13 +488,17 @@ class _Body extends ConsumerWidget {
                         : Column(
                             children: [
                               for (var i = 0; i < sorted.length; i++)
-                                _ExpenseRow(
+                                CategoryExpenseRow(
                                   expense: sorted[i],
                                   title: sorted[i].note.isEmpty
                                       ? category.name
                                       : sorted[i].note,
                                   amount: fmt.format(sorted[i].amount),
-                                  share: shareText(sorted[i].amount, total, fmt),
+                                  share: shareText(
+                                    sorted[i].amount,
+                                    total,
+                                    fmt,
+                                  ),
                                   fraction: sorted[i].amount / maxAmount,
                                   color: color,
                                   divider: i < sorted.length - 1,
@@ -550,8 +562,10 @@ class _SummaryTable extends StatelessWidget {
         // The other two columns are as wide as their label or value, plus a
         // 16 px gap; the first has the rest.
         double column(String head, String value) =>
-            16 + math.max(width(head, labelStyle), width(value, ChartText.stat));
-        final room = box.maxWidth -
+            16 +
+            math.max(width(head, labelStyle), width(value, ChartText.stat));
+        final room =
+            box.maxWidth -
             column(averageLabel, average) -
             column('Entries', entries);
         final widest = label
@@ -572,9 +586,15 @@ class _SummaryTable extends StatelessWidget {
             TableRow(
               children: [
                 Text(label, style: labelStyle),
-                _cell(Text(head, textAlign: TextAlign.right, style: labelStyle)),
                 _cell(
-                  Text('Entries', textAlign: TextAlign.right, style: labelStyle),
+                  Text(head, textAlign: TextAlign.right, style: labelStyle),
+                ),
+                _cell(
+                  Text(
+                    'Entries',
+                    textAlign: TextAlign.right,
+                    style: labelStyle,
+                  ),
                 ),
               ],
             ),
@@ -600,7 +620,11 @@ class _SummaryTable extends StatelessWidget {
                   top: 2,
                 ),
                 _cell(
-                  Text(entries, textAlign: TextAlign.right, style: ChartText.stat),
+                  Text(
+                    entries,
+                    textAlign: TextAlign.right,
+                    style: ChartText.stat,
+                  ),
                   top: 2,
                 ),
               ],
@@ -612,17 +636,22 @@ class _SummaryTable extends StatelessWidget {
   }
 
   Widget _cell(Widget child, {double top = 0}) => Padding(
-        padding: EdgeInsets.only(left: 16, top: top),
-        child: child,
-      );
+    padding: EdgeInsets.only(left: 16, top: top),
+    child: child,
+  );
 }
 
-class _ExpenseRow extends StatelessWidget {
-  const _ExpenseRow({
+/// One expense of a category: its date tile, title and amount, and a bar
+/// with its [share] of the period (the bar alone when [share] is null).
+/// Tapping it opens its details. The category drill-down and the category's
+/// budget page use it.
+class CategoryExpenseRow extends StatelessWidget {
+  const CategoryExpenseRow({
+    super.key,
     required this.expense,
     required this.title,
     required this.amount,
-    required this.share,
+    this.share,
     required this.fraction,
     required this.color,
     required this.divider,
@@ -631,7 +660,7 @@ class _ExpenseRow extends StatelessWidget {
   final Expense expense;
   final String title;
   final String amount;
-  final String share;
+  final String? share;
   final double fraction;
   final Color color;
   final bool divider;
@@ -660,10 +689,7 @@ class _ExpenseRow extends StatelessWidget {
                   Text(
                     '${dayOfMonth(expense.day)}',
                     style: AppText.tabular(
-                      AppText.dayTitle.copyWith(
-                        fontSize: 16,
-                        height: 18 / 16,
-                      ),
+                      AppText.dayTitle.copyWith(fontSize: 16, height: 18 / 16),
                     ),
                   ),
                   Text(
@@ -708,31 +734,34 @@ class _ExpenseRow extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    SizedBox(
-                      // 16 px; larger with larger text, so the share is
-                      // not cut off.
-                      height: MediaQuery.textScalerOf(context).scale(16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ShareBar(fraction: fraction, color: color),
-                          ),
-                          const SizedBox(width: 8),
-                          // At least 44 px; "100.0%" widens it and the
-                          // bar gives way, so the right edge never moves.
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 44),
-                            child: Text(
-                              share,
-                              textAlign: TextAlign.right,
-                              maxLines: 1,
-                              softWrap: false,
-                              style: ChartText.share(c),
+                    if (share == null)
+                      ShareBar(fraction: fraction, color: color)
+                    else
+                      SizedBox(
+                        // 16 px; larger with larger text, so the share is
+                        // not cut off.
+                        height: MediaQuery.textScalerOf(context).scale(16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: ShareBar(fraction: fraction, color: color),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            // At least 44 px; "100.0%" widens it and the
+                            // bar gives way, so the right edge never moves.
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 44),
+                              child: Text(
+                                share!,
+                                textAlign: TextAlign.right,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: ChartText.share(c),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -30,6 +30,7 @@ abstract final class Symbols {
   static const IconData cloud_off_rounded = IconData(0xe2c1, fontFamily: 'MaterialSymbolsRounded');
   static const IconData cloud_upload_rounded = IconData(0xe2c3, fontFamily: 'MaterialSymbolsRounded');
   static const IconData content_copy_rounded = IconData(0xe14d, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData data_usage_rounded = IconData(0xeff2, fontFamily: 'MaterialSymbolsRounded');
   static const IconData delete_rounded = IconData(0xe92e, fontFamily: 'MaterialSymbolsRounded');
   static const IconData description_rounded = IconData(0xe873, fontFamily: 'MaterialSymbolsRounded');
   static const IconData dialpad_rounded = IconData(0xe0bc, fontFamily: 'MaterialSymbolsRounded');

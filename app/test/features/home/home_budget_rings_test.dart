@@ -3,17 +3,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spill_the_bills/core/days.dart';
 import 'package:spill_the_bills/data/budgets_repo.dart';
 import 'package:spill_the_bills/data/db.dart';
+import 'package:spill_the_bills/features/budgets/budget_screen.dart';
+import 'package:spill_the_bills/features/expense/details_screen.dart';
 import 'package:spill_the_bills/features/home/home_list.dart';
+import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/budgets.dart';
 import 'package:spill_the_bills/theme/tokens.dart';
 import 'package:spill_the_bills/widgets/budget_ring.dart';
+import 'package:spill_the_bills/widgets/kit.dart';
 
 import '../../support/add_support.dart';
 import '../../support/shots.dart';
 
 /// Home's expense rows wear the same budget ring as the category tiles of Add
 /// and Edit expense: on the category's emoji, for the month Home shows, in
-/// the pocket Home shows, and only for categories with a budget.
+/// the pocket Home shows, and only for categories with a budget. A tap on
+/// the ringed emoji opens the category's budget page; so does "Budget" in
+/// the hold menu.
 
 const int _groceries = 1;
 const int _snacks = 2;
@@ -78,6 +84,71 @@ void main() {
     expect(september.budget, isNotNull);
     expect(september.budget!.spent, isNot(654000));
     await closeApp(tester, db);
+  });
+
+  group('the budget page', () {
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await settle(tester);
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      appContainer(tester).read(routerProvider).pop();
+      await settle(tester);
+    }
+
+    testWidgets('a tap on a ringed emoji opens it; a tap anywhere else on the row opens the details', (tester) async {
+      final db = await sampleDatabase(tester);
+      await _budget(tester, db, 1, _health, 1000);
+      await pumpApp(tester, db: db);
+      final health = tester.widget<HomeExpenseRow>(_rowOf(_health)).expense;
+
+      await tap(tester, find.bySemanticsLabel('Health budget').first);
+      final page = tester.widget<BudgetScreen>(find.byType(BudgetScreen));
+      expect((page.categoryId, page.pocketId, page.day), (_health, 1, health.day));
+      expect(find.byType(ExpenseDetailsScreen), findsNothing);
+      await back(tester);
+
+      // The amount, at the row's other end.
+      await tap(tester, find.descendant(of: _rowOf(_health), matching: find.text('1,180')).first);
+      expect(find.byType(BudgetScreen), findsNothing);
+      expect(tester.widget<ExpenseDetailsScreen>(find.byType(ExpenseDetailsScreen)).expenseId, health.id);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('an emoji without a ring is part of the row: a tap opens the details', (tester) async {
+      final db = await sampleDatabase(tester);
+      await _budget(tester, db, 1, _health, 1000);
+      await pumpApp(tester, db: db);
+      final snacks = tester.widget<HomeExpenseRow>(_rowOf(_snacks)).expense;
+      expect(find.bySemanticsLabel('Snacks budget'), findsNothing);
+      await tap(tester, find.descendant(of: _rowOf(_snacks), matching: find.byType(EmojiTile)));
+      expect(find.byType(BudgetScreen), findsNothing);
+      expect(tester.widget<ExpenseDetailsScreen>(find.byType(ExpenseDetailsScreen)).expenseId, snacks.id);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('the hold menu offers Budget only when the row wears a ring', (tester) async {
+      final db = await sampleDatabase(tester);
+      await _budget(tester, db, 1, _health, 1000);
+      await pumpApp(tester, db: db);
+
+      await tester.longPress(_rowOf(_snacks));
+      await settle(tester);
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.text('Budget'), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+
+      final health = tester.widget<HomeExpenseRow>(_rowOf(_health)).expense;
+      await tester.longPress(_rowOf(_health));
+      await settle(tester);
+      expect(find.text('Budget'), findsOneWidget);
+      await tap(tester, find.text('Budget'));
+      final page = tester.widget<BudgetScreen>(find.byType(BudgetScreen));
+      expect((page.categoryId, page.pocketId, page.day), (_health, 1, health.day));
+      await closeApp(tester, db);
+    });
   });
 
   testWidgets("another pocket's budget does not show", (tester) async {

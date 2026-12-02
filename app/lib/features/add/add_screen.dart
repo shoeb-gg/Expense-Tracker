@@ -330,6 +330,14 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
           budgets: budgets,
           onTap: (cat) => _onTile(cat, quick),
           onManage: () => unawaited(context.push(Routes.categories)),
+          // Holding a ringed tile opens its budget page, for the pocket and
+          // month the rings show.
+          onHold: targetId == null
+              ? null
+              : (cat) {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  unawaited(context.push(Routes.budget(cat.id, pocket: targetId, day: _day)));
+                },
         );
       },
     );

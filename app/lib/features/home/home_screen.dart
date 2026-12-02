@@ -79,6 +79,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _onRow(Expense expense, BuildContext rowContext, {required bool held}) =>
       onExpenseRow(context, ref, expense, rowContext, held: held);
 
+  void _onBudget(Expense expense, BuildContext rowContext) {
+    if (SwipeArea.swipedRecently(rowContext)) return;
+    openBudget(context, expense);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -200,6 +205,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       month: month,
                                       expenses: expenses,
                                       onRow: _onRow,
+                                      onBudget: _onBudget,
                                       onSeePrevious: () => _step(-1),
                                       // What needs doing now, on this
                                       // month only.

@@ -61,7 +61,12 @@ lib/
                        words/rules without widgets in <area>_logic.dart
                        (emoji/ is the emoji card and "All emojis", used by the
                        category, pocket and occasion forms; expense/row_actions.dart
-                       is the tap and hold of an expense row, used by every list)
+                       is the tap and hold of an expense row, used by every list;
+                       all_expenses/month_card.dart is the month card with arrows,
+                       shared by All expenses and the budget page; budgets/ is a
+                       category's budget page, opened from a ringed emoji on Home,
+                       "Budget" in Home's hold menu, or holding a ringed tile on
+                       Add and Edit expense)
 test/
   core/ data/ app/ widgets/   unit and widget tests
   shots/               screenshot tests (tag: shots)
@@ -420,10 +425,11 @@ phone's own scale (`MediaQuery.textScaler`), so layouts see 0.87x to 1.27x.
 | `/expense/:id/edit` | `Routes.editExpense(id)` | `AddScreen(expenseId: id)` |
 | `/expense/:id/photo` | `Routes.expensePhoto(id)` | `features/expense/photo_screen.dart` `PhotoScreen({required expenseId})` |
 | `/calendar?day=` | `Routes.calendar({day})` | `features/calendar/calendar_screen.dart` `CalendarScreen({int? day})` |
+| `/budget/:id?pocket=&day=` | `Routes.budget(id, {pocket, day})` | `features/budgets/budget_screen.dart` `BudgetScreen({required categoryId, int? pocketId, int? day})` (the category's budget page in that pocket, opening on the month of `day`) |
 | `/category/:id?from=&to=` | `Routes.category(id, {from, to})` | `features/charts/category_screen.dart` `CategoryScreen({required categoryId, int? from, int? to})` |
 | `/settings/categories` | `Routes.categories` | `features/categories/categories_screen.dart` `CategoriesScreen()` |
 | `/settings/categories/new` | `Routes.newCategory` | `features/categories/category_form_screen.dart` `CategoryFormScreen()` |
-| `/settings/categories/:id` | `Routes.editCategory(id)` | `CategoryFormScreen(categoryId: id)` |
+| `/settings/categories/:id?pocket=` | `Routes.editCategory(id, {pocket})` | `CategoryFormScreen(categoryId: id, pocketId:)` (`pocket`: the budget field edits that pocket's budget, not the one in use; the budget page passes it) |
 | `/pockets` | `Routes.pockets` | `features/pockets/pockets_screen.dart` `PocketsScreen()` |
 | `/pockets/new` | `Routes.newPocket` | `features/pockets/pocket_form_screen.dart` `PocketFormScreen()` |
 | `/pockets/:id` | `Routes.editPocket(id)` | `PocketFormScreen(pocketId: id)` |
@@ -532,5 +538,7 @@ and search words) is generated: `dart run tool/emoji_data.dart`.
   the same pop-up; its height never changes.
 - Toast (not in the mockup): `tile` card, radius 16, Undo in accent.
 - Calendar short form under 1,000 shows the whole number rounded.
+- The budget page measures earlier months against today's budget: budgets
+  keep no history.
 - Type to add ignores currency words/symbols (tk, taka, $, ৳ ...) and keeps
   the user's capitalisation in the title.

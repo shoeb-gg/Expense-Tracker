@@ -15,12 +15,11 @@ import 'home_state.dart';
 
 /// Called when an expense row is tapped ([held] false) or held ([held] true).
 /// [rowContext] is the row's own context, for finding where it sits.
-typedef ExpenseRowAction =
-    void Function(
-      Expense expense,
-      BuildContext rowContext, {
-      required bool held,
-    });
+typedef ExpenseRowAction = void Function(Expense expense, BuildContext rowContext, {required bool held});
+
+/// Called when the ringed emoji of an expense row is tapped: open the
+/// budget page of its category. [rowContext] is the row's own context.
+typedef ExpenseBudgetAction = void Function(Expense expense, BuildContext rowContext);
 
 /// The scrolling part of Home for one month: [top] (what needs doing now:
 /// bills to pay, open occasions), a card per day, then the "See September"
@@ -33,6 +32,7 @@ class HomeMonthList extends ConsumerWidget {
     required this.expenses,
     required this.onRow,
     required this.onSeePrevious,
+    this.onBudget,
     this.top = const [],
   });
 
@@ -40,6 +40,9 @@ class HomeMonthList extends ConsumerWidget {
   final YearMonth month;
   final List<Expense>? expenses;
   final ExpenseRowAction onRow;
+
+  /// A tap on a row's ringed emoji (see [DayCard.onBudget]).
+  final ExpenseBudgetAction? onBudget;
   final VoidCallback onSeePrevious;
 
   /// Cards above the day cards. Each takes no room when it has nothing to
@@ -55,8 +58,7 @@ class HomeMonthList extends ConsumerWidget {
     final categories = ref.watch(categoriesByIdProvider);
     final span = ref.watch(daySpanProvider(pocket.id)).value;
     final first = span?.first;
-    final hasEarlier =
-        first != null && first < monthStart(month.year, month.month);
+    final hasEarlier = first != null && first < monthStart(month.year, month.month);
     final groups = groupByDay(list);
     final previous = stepMonth(month, -1);
     // The rings of the categories with a budget, for the month shown.
@@ -89,6 +91,7 @@ class HomeMonthList extends ConsumerWidget {
               categories: categories,
               budgets: budgets,
               onRow: onRow,
+              onBudget: onBudget,
             ),
           if (hasEarlier)
             SeeMonthButton(
@@ -115,6 +118,7 @@ class DayCard extends StatelessWidget {
     this.budgets = const <int, BudgetUse>{},
     this.tagOf,
     required this.onRow,
+    this.onBudget,
   });
 
   final DayGroup group;
@@ -130,6 +134,10 @@ class DayCard extends StatelessWidget {
   /// occasions.
   final String? Function(Expense expense)? tagOf;
   final ExpenseRowAction onRow;
+
+  /// A tap on a row's emoji while it wears a budget ring; null: the emoji is
+  /// part of the row (a tap opens the details).
+  final ExpenseBudgetAction? onBudget;
 
   @override
   Widget build(BuildContext context) {
@@ -168,9 +176,7 @@ class DayCard extends StatelessWidget {
                           ),
                           child: Text(
                             '${date.day}',
-                            style: AppText.badgeNumber.copyWith(
-                              color: isToday ? c.onFill : c.accent,
-                            ),
+                            style: AppText.badgeNumber.copyWith(color: isToday ? c.onFill : c.accent),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -193,14 +199,8 @@ class DayCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         _StripTexts(
-                          top: Text(
-                            format.format(group.total),
-                            style: AppText.dayTotal.copyWith(color: c.accent),
-                          ),
-                          bottom: Text(
-                            'Total',
-                            style: AppText.sub.copyWith(color: c.text3),
-                          ),
+                          top: Text(format.format(group.total), style: AppText.dayTotal.copyWith(color: c.accent)),
+                          bottom: Text('Total', style: AppText.sub.copyWith(color: c.text3)),
                           alignEnd: true,
                         ),
                       ],
@@ -226,6 +226,9 @@ class DayCard extends StatelessWidget {
                             divider: i < group.expenses.length - 1,
                             onTap: () => onRow(e, rowContext, held: false),
                             onLongPress: () => onRow(e, rowContext, held: true),
+                            onBudget: onBudget == null || budgets[e.categoryId] == null
+                                ? null
+                                : () => onBudget!(e, rowContext),
                           );
                         },
                       ),
@@ -243,11 +246,7 @@ class DayCard extends StatelessWidget {
 /// Two stacked lines of the day strip (20 px, 3 px gap, 16 px), lifted 1 px
 /// as in the mockup.
 class _StripTexts extends StatelessWidget {
-  const _StripTexts({
-    required this.top,
-    required this.bottom,
-    required this.alignEnd,
-  });
+  const _StripTexts({required this.top, required this.bottom, required this.alignEnd});
 
   final Widget top;
   final Widget bottom;
@@ -259,9 +258,7 @@ class _StripTexts extends StatelessWidget {
       offset: const Offset(0, -1),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: alignEnd
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
+        crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [top, const SizedBox(height: 3), bottom],
       ),
     );
@@ -273,6 +270,8 @@ class _StripTexts extends StatelessWidget {
 /// category with a budget wears the budget ring of Add expense on its tile.
 /// With a [tag] the second line also says where the expense belongs:
 /// "Snacks · 🏖️ Cox's Bazar", or the tag alone under a category name.
+/// With [onBudget] a tap on the ringed emoji opens the category's budget
+/// page; a tap anywhere else is the row's.
 class HomeExpenseRow extends StatelessWidget {
   const HomeExpenseRow({
     super.key,
@@ -284,6 +283,7 @@ class HomeExpenseRow extends StatelessWidget {
     this.divider = true,
     this.onTap,
     this.onLongPress,
+    this.onBudget,
   });
 
   final Expense expense;
@@ -299,6 +299,9 @@ class HomeExpenseRow extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
+  /// A tap on the emoji while it wears its ring.
+  final VoidCallback? onBudget;
+
   /// The row's title: the expense title, else the category name.
   static String titleOf(Expense e, ExpenseCategory? category) {
     final note = e.note.trim();
@@ -312,6 +315,19 @@ class HomeExpenseRow extends StatelessWidget {
     final tile = EmojiTile(emoji: category?.emoji ?? '');
     final budget = this.budget;
     final tag = this.tag;
+    final onBudget = this.onBudget;
+    final ringed = budget == null
+        ? null
+        : CustomPaint(
+            foregroundPainter: BudgetRingPainter(
+              progress: budget.progress,
+              color: budgetColor(context.colors, budget.level),
+              track: context.colors.budgetTrack,
+              // The tile's own corners (44 px, 14 px radius).
+              radius: 14,
+            ),
+            child: tile,
+          );
     return ListRow(
       title: note.isNotEmpty ? note : categoryName,
       subtitle: note.isEmpty
@@ -320,17 +336,16 @@ class HomeExpenseRow extends StatelessWidget {
           ? categoryName
           : null,
       subtitleWidget: note.isNotEmpty && tag != null ? _PlaceLine(category: categoryName, place: tag) : null,
-      leading: budget == null
+      leading: ringed == null
           ? tile
-          : CustomPaint(
-              foregroundPainter: BudgetRingPainter(
-                progress: budget.progress,
-                color: budgetColor(context.colors, budget.level),
-                track: context.colors.budgetTrack,
-                // The tile's own corners (44 px, 14 px radius).
-                radius: 14,
-              ),
-              child: tile,
+          : onBudget == null
+          ? ringed
+          : Semantics(
+              // Its own button, apart from the row's.
+              container: true,
+              button: true,
+              label: '$categoryName budget',
+              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onBudget, child: ringed),
             ),
       trailingText: format.format(expense.amount),
       divider: divider,
@@ -415,11 +430,7 @@ class EmptyMonthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: MessageCard(
-        icon: Symbols.receipt_long_rounded,
-        title: title,
-        message: message,
-      ),
+      child: MessageCard(icon: Symbols.receipt_long_rounded, title: title, message: message),
     );
   }
 }

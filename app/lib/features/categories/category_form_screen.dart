@@ -20,10 +20,15 @@ import 'category_parts.dart';
 /// categories already use are marked, and a line says who) and an emoji
 /// picker in six groups, plus the phone keyboard for any other emoji.
 class CategoryFormScreen extends ConsumerStatefulWidget {
-  const CategoryFormScreen({super.key, this.categoryId});
+  const CategoryFormScreen({super.key, this.categoryId, this.pocketId});
 
   /// Null for a new category; -1 when the link was invalid.
   final int? categoryId;
+
+  /// The pocket whose budget the form shows and saves (a category's budget
+  /// page may show another pocket than the one in use); null: the pocket in
+  /// use.
+  final int? pocketId;
 
   @override
   ConsumerState<CategoryFormScreen> createState() => _CategoryFormScreenState();
@@ -83,7 +88,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   void _seedBudget() {
     final editing = _editing;
     if (_budgetSeeded || editing == null) return;
-    final pocketId = ref.watch(currentPocketIdProvider);
+    final pocketId = widget.pocketId ?? ref.watch(currentPocketIdProvider);
     if (pocketId == null) return;
     final budgets = ref.watch(pocketBudgetsProvider(pocketId)).value;
     if (budgets == null) return;
@@ -117,9 +122,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     final picked = _picked;
     if (picked != null) return picked;
     if (all == null) return CategoryColor.values.first.argb;
-    return _newColor ??= CategoryColor.firstFree([
-      for (final c in all) c.color,
-    ]).argb;
+    return _newColor ??= CategoryColor.firstFree([for (final c in all) c.color]).argb;
   }
 
   /// Who has each color, leaving out the category being edited.
@@ -151,12 +154,10 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       if (editing == null) {
         id = await repo.add(name: name, emoji: _emoji, color: color);
       } else {
-        await repo.update(
-          editing.copyWith(name: name, emoji: _emoji, color: color),
-        );
+        await repo.update(editing.copyWith(name: name, emoji: _emoji, color: color));
         id = editing.id;
       }
-      final pocketId = ref.read(currentPocketIdProvider);
+      final pocketId = widget.pocketId ?? ref.read(currentPocketIdProvider);
       if (pocketId != null) {
         await ref.read(budgetsRepoProvider).set(pocketId, id, budget);
       }
@@ -190,7 +191,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     final canSave = _name.text.trim().isNotEmpty && !_saving && budgetError == null;
     final all = ref.watch(categoriesProvider).value;
     final pockets = ref.watch(pocketsProvider).value ?? const <Pocket>[];
-    final budgetPocket = pocketWhenSeveral(pockets, ref.watch(currentPocketProvider));
+    final given = widget.pocketId;
+    final budgetPocket = pocketWhenSeveral(
+      pockets,
+      given == null ? ref.watch(currentPocketProvider) : pockets.where((p) => p.id == given).firstOrNull,
+    );
     final color = _colorFor(all);
     return Scaffold(
       backgroundColor: c.bg,
@@ -205,16 +210,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
             ),
             Expanded(
               child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(
-                  context,
-                ).copyWith(scrollbars: false),
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    2,
-                    16,
-                    24 + MediaQuery.viewPaddingOf(context).bottom,
-                  ),
+                  padding: EdgeInsets.fromLTRB(16, 2, 16, 24 + MediaQuery.viewPaddingOf(context).bottom),
                   children: [
                     _NameCard(
                       controller: _name,
@@ -279,19 +277,10 @@ class _NameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = AppText.rowTitle.copyWith(
-      fontSize: 16,
-      height: 24 / 16,
-      fontWeight: FontWeight.w700,
-      color: c.text,
-    );
+    final style = AppText.rowTitle.copyWith(fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w700, color: c.text);
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: liftShadows(c),
-      ),
+      decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(20), boxShadow: liftShadows(c)),
       foregroundDecoration: edgeDecoration(c, BorderRadius.circular(20)),
       child: Row(
         children: [
@@ -302,10 +291,7 @@ class _NameCard extends StatelessWidget {
               height: 56,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: c.bg,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(16)),
               child: TextField(
                 controller: controller,
                 focusNode: focusNode,
@@ -370,12 +356,7 @@ class _BudgetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = AppText.rowTitle.copyWith(
-      fontSize: 16,
-      height: 24 / 16,
-      fontWeight: FontWeight.w700,
-      color: c.text,
-    );
+    final style = AppText.rowTitle.copyWith(fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w700, color: c.text);
     final error = this.error;
     final note = error ?? budgetNote(pocket);
     final invalid = error != null;
@@ -390,10 +371,7 @@ class _BudgetCard extends StatelessWidget {
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(
-              color: c.bg,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(16)),
             child: TextField(
               controller: controller,
               focusNode: focusNode,
@@ -412,10 +390,7 @@ class _BudgetCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Text(
-            note,
-            style: AppText.body.copyWith(color: invalid ? c.bad : c.text2),
-          ),
+          Text(note, style: AppText.body.copyWith(color: invalid ? c.bad : c.text2)),
         ],
       ),
     );
@@ -438,10 +413,7 @@ class _NotFound extends StatelessWidget {
           children: [
             SubHeader(title: title),
             const Expanded(
-              child: NotFoundCard(
-                thing: 'Category',
-                icon: Symbols.category_rounded,
-              ),
+              child: NotFoundCard(thing: 'Category', icon: Symbols.category_rounded),
             ),
           ],
         ),

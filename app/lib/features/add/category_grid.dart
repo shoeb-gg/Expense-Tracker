@@ -13,7 +13,8 @@ import 'add_styles.dart';
 import 'dashed_box.dart';
 
 /// The category grid at the top of Add and Edit expense: four columns of
-/// emoji tiles, then the dashed "Manage" tile.
+/// emoji tiles, then the dashed "Manage" tile. Holding a tile that wears a
+/// budget ring calls [onHold] (the category's budget page).
 ///
 /// [outline] is how strongly the unselected tiles are outlined in accent,
 /// 0 (none) to 1 (full accent). It is 0.45 while the app waits for a pick
@@ -27,6 +28,7 @@ class CategoryGrid extends StatelessWidget {
     required this.onTap,
     required this.onManage,
     this.budgets = const <int, BudgetUse>{},
+    this.onHold,
   });
 
   final List<ExpenseCategory> categories;
@@ -34,6 +36,9 @@ class CategoryGrid extends StatelessWidget {
   final double outline;
   final ValueChanged<ExpenseCategory> onTap;
   final VoidCallback onManage;
+
+  /// A hold on a tile with a budget; null: holding does nothing.
+  final ValueChanged<ExpenseCategory>? onHold;
 
   /// Budget use by category id, for the categories that have a budget.
   final Map<int, BudgetUse> budgets;
@@ -50,6 +55,7 @@ class CategoryGrid extends StatelessWidget {
           outline: outline,
           budget: budgets[cat.id],
           onTap: () => onTap(cat),
+          onLongPress: onHold == null || budgets[cat.id] == null ? null : () => onHold!(cat),
         ),
       _ManageTile(onTap: onManage),
     ];
@@ -59,8 +65,7 @@ class CategoryGrid extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var j = i; j < i + columns; j++)
-              Expanded(child: j < cells.length ? cells[j] : const SizedBox()),
+            for (var j = i; j < i + columns; j++) Expanded(child: j < cells.length ? cells[j] : const SizedBox()),
           ],
         ),
       );
@@ -81,12 +86,16 @@ class CategoryTile extends StatelessWidget {
     required this.outline,
     required this.onTap,
     this.budget,
+    this.onLongPress,
   });
 
   final ExpenseCategory category;
   final bool selected;
   final double outline;
   final VoidCallback onTap;
+
+  /// A hold on the tile (its budget page); null: holding does nothing.
+  final VoidCallback? onLongPress;
 
   /// This month's use of the category's budget; null when it has none.
   final BudgetUse? budget;
@@ -105,6 +114,7 @@ class CategoryTile extends StatelessWidget {
     final light = c.brightness == Brightness.light;
     return _TileButton(
       onTap: onTap,
+      onLongPress: onLongPress,
       selected: selected,
       label: category.name,
       child: ConstrainedBox(
@@ -117,9 +127,7 @@ class CategoryTile extends StatelessWidget {
                 progress: budget.progress,
                 color: budgetColor(c, budget.level),
                 // Waiting for a pick: the track takes the accent outline.
-                track: waiting
-                    ? c.accent.withValues(alpha: outline.clamp(0, 1))
-                    : c.budgetTrack,
+                track: waiting ? c.accent.withValues(alpha: outline.clamp(0, 1)) : c.budgetTrack,
                 radius: 15,
               ),
               child: AnimatedContainer(
@@ -176,17 +184,12 @@ class CategoryTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected ? litTileColor(c) : c.pageTile,
                 borderRadius: BorderRadius.circular(15),
-                boxShadow: selected
-                    ? selectedTileShadows(c)
-                    : (liftShadows(c) ?? const []),
+                boxShadow: selected ? selectedTileShadows(c) : (liftShadows(c) ?? const []),
               ),
               foregroundDecoration: showOutline
                   ? BoxDecoration(
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(
-                        color: c.accent.withValues(alpha: outline.clamp(0, 1)),
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: c.accent.withValues(alpha: outline.clamp(0, 1)), width: 1.5),
                     )
                   : (selected ? selectedTileRing(c) : edgeBorder(c)) == null
                   ? null
@@ -232,13 +235,7 @@ class TileLabel extends StatelessWidget {
       builder: (context, box) {
         final gap = labelGap(scaler, style.fontSize ?? 12);
         final width = math.max(box.maxWidth - 2 * gap, 1.0);
-        final label = labelLines(
-          text,
-          style: style,
-          scaler: scaler,
-          direction: direction,
-          maxWidth: width,
-        );
+        final label = labelLines(text, style: style, scaler: scaler, direction: direction, maxWidth: width);
         // Every line is as tall as an unscaled one, so a label that had to
         // shrink stays level with its neighbours' text. All lines take the
         // label's scale: a line is given room for its own width times it,
@@ -286,9 +283,7 @@ class TileLabel extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(gap, 0, gap, gap * 2.5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < label.lines.length; i++) line(i),
-            ],
+            children: [for (var i = 0; i < label.lines.length; i++) line(i)],
           ),
         );
       },
@@ -299,8 +294,7 @@ class TileLabel extends StatelessWidget {
 /// Room kept on each side of a label: none at the default text size (the
 /// labels have the whole cell, as on the board), 12 px per whole step of text
 /// size above it, so neighbours do not run together in large text.
-double labelGap(TextScaler scaler, double fontSize) =>
-    math.max(0, scaler.scale(fontSize) / fontSize - 1) * 12;
+double labelGap(TextScaler scaler, double fontSize) => math.max(0, scaler.scale(fontSize) / fontSize - 1) * 12;
 
 /// Splits [text] into at most two lines of whole words that fit [maxWidth].
 /// A name with more words than two lines hold keeps the rest on the second
@@ -308,8 +302,7 @@ double labelGap(TextScaler scaler, double fontSize) =>
 /// of one line at this text size. [widths] are the lines' natural widths.
 /// [scale] is the one scale the whole label takes (1 when it all fits): what
 /// the widest line that is not cut with "..." needs to fit [maxWidth].
-({List<String> lines, bool ellipsize, double lineHeight, List<double> widths, double scale})
-labelLines(
+({List<String> lines, bool ellipsize, double lineHeight, List<double> widths, double scale}) labelLines(
   String text, {
   required TextStyle style,
   required TextScaler scaler,
@@ -396,9 +389,11 @@ class _TileButton extends StatelessWidget {
     required this.label,
     required this.child,
     this.selected = false,
+    this.onLongPress,
   });
 
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final String label;
   final bool selected;
   final Widget child;
@@ -409,7 +404,7 @@ class _TileButton extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
-      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(16), child: child),
+      child: InkWell(onTap: onTap, onLongPress: onLongPress, borderRadius: BorderRadius.circular(16), child: child),
     );
   }
 }

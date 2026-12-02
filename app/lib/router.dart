@@ -20,6 +20,7 @@ import 'features/add/add_screen.dart';
 import 'features/all_expenses/all_expenses_screen.dart';
 import 'features/calendar/calendar_screen.dart';
 import 'features/backup/backup_screen.dart';
+import 'features/budgets/budget_screen.dart';
 import 'features/categories/categories_screen.dart';
 import 'features/categories/category_form_screen.dart';
 import 'features/charts/category_screen.dart';
@@ -108,7 +109,18 @@ abstract final class Routes {
 
   static const String categories = '/settings/categories';
   static const String newCategory = '/settings/categories/new';
-  static String editCategory(int id) => '/settings/categories/$id';
+
+  /// Edit category; [pocket]: the budget shown and saved is that pocket's
+  /// (null: the pocket in use).
+  static String editCategory(int id, {int? pocket}) =>
+      pocket == null ? '/settings/categories/$id' : '/settings/categories/$id?pocket=$pocket';
+
+  /// A category's budget page in [pocket] (null: the pocket in use), opened
+  /// on the month of [day] (null: this month).
+  static String budget(int categoryId, {int? pocket, int? day}) {
+    final q = [if (pocket != null) 'pocket=$pocket', if (day != null) 'day=$day'];
+    return q.isEmpty ? '/budget/$categoryId' : '/budget/$categoryId?${q.join('&')}';
+  }
 
   static const String pockets = '/pockets';
   static const String newPocket = '/pockets/new';
@@ -195,7 +207,11 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
       ),
       top(Routes.categories, (_, _) => const CategoriesScreen()),
       top(Routes.newCategory, (_, _) => const CategoryFormScreen()),
-      top('/settings/categories/:id', (_, s) => CategoryFormScreen(categoryId: _id(s))),
+      top('/settings/categories/:id', (_, s) => CategoryFormScreen(categoryId: _id(s), pocketId: _query(s, 'pocket'))),
+      top(
+        '/budget/:id',
+        (_, s) => BudgetScreen(categoryId: _id(s), pocketId: _query(s, 'pocket'), day: _query(s, 'day')),
+      ),
       top(Routes.pockets, (_, _) => const PocketsScreen()),
       top(Routes.newPocket, (_, _) => const PocketFormScreen()),
       top('/pockets/:id', (_, s) => PocketFormScreen(pocketId: _id(s))),

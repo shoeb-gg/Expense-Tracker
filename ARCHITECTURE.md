@@ -28,6 +28,10 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scop
 - **Finished** is a time stamp on the row. A finished occasion leaves Home and Add expense; its expenses stay.
 - **Listing:** the pockets repository lists rows without a group, the occasions repository the rows with one.
 
+## Budgets
+- **One amount per category per pocket,** repeated every month. Rings on Home rows and on Add/Edit tiles show how much of it the month has used.
+- **The budget page** (built 2026-12-03) shows one month against the budget, the six months before it and the month's expenses. It reads the category's expenses straight from the database; nothing new is stored. Earlier months use today's budget, since budgets keep no history.
+
 ## Bill reminders (built 2026-12-02)
 - **Stored on the phone** like everything else: name, category, pocket, optional amount, repeat (daily, weekly, monthly), time of day, and the day it is next due.
 - **Notifications:** flutter_local_notifications, scheduled on the phone as exact alarms that also fire while the phone is idle (the `USE_EXACT_ALARM` permission, which Android gives without asking; where the phone refuses, inexact alarms, which can come up to an hour late). No server and no push service. Each reminder has one notification per day, scheduled 14 days ahead: "X is due today" at its time on the due day, then "X is still to pay" on each day after (the plugin cannot start a daily notification on a later day, so none is daily). Each one leaves the screen after 23 hours, so a bill never shows twice. A sync (at start, when the app comes back, after every change) compares the plan with what the phone holds, schedules only what differs and adds the days ahead: scheduling everything again would cancel a notification the phone is about to show. So the notifications only run out when the app has not been opened for 14 days. A notification on screen is taken away once its bill is paid, skipped or deleted.

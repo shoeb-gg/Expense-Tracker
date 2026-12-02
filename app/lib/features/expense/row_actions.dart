@@ -23,7 +23,8 @@ Rect? screenBoxOf(BuildContext? context) {
 
 /// What a row of an expense does, wherever day cards are shown (Home, an
 /// occasion's page, All expenses): a tap opens its details; a hold lifts the
-/// row and offers Edit, Delete and Details.
+/// row and offers Edit, Delete and Details, and Budget when the row wears a
+/// budget ring.
 ///
 /// [rowContext] is the row's own context (its box is where the menu opens).
 /// [tag] is the row's tag, drawn again on the lifted copy. With [ring] the
@@ -51,14 +52,8 @@ Future<void> onExpenseRow(
   final action = await showQuickMenu(
     context,
     rowRect: rect,
-    row: HomeExpenseRow(
-      expense: expense,
-      category: category,
-      budget: budget,
-      tag: tag,
-      format: fmt,
-      divider: false,
-    ),
+    budget: budget != null,
+    row: HomeExpenseRow(expense: expense, category: category, budget: budget, tag: tag, format: fmt, divider: false),
   );
   if (action == null || !context.mounted) return;
   switch (action) {
@@ -68,5 +63,11 @@ Future<void> onExpenseRow(
       unawaited(context.push(Routes.expense(expense.id)));
     case QuickAction.delete:
       await deleteExpenseWithUndo(context, ref, expense);
+    case QuickAction.budget:
+      openBudget(context, expense);
   }
 }
+
+/// Opens the budget page of [expense]'s category, in its pocket and month.
+void openBudget(BuildContext context, Expense expense) =>
+    unawaited(context.push(Routes.budget(expense.categoryId, pocket: expense.pocketId, day: expense.day)));
