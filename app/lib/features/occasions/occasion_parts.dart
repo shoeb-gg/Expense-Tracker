@@ -1,5 +1,5 @@
 /// The pieces of Occasions that more than one screen shows: the quiet line
-/// of a row, and the "Occasions" card of Home.
+/// of a row, an occasion's row in a list, and the "Occasions" card of Home.
 library;
 
 import 'dart:async';
@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/format.dart';
 import '../../data/db.dart';
 import '../../router.dart';
 import '../../state/occasions.dart';
@@ -45,6 +46,42 @@ class OccasionSub extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppText.tabular(AppText.sub).copyWith(color: c.text3),
+    );
+  }
+}
+
+/// One occasion in a list (All occasions, a group's page): its emoji and
+/// name, when it was (and, once finished, how many expenses), and what it
+/// cost. A tap opens it. An open one's line starts with "Open" unless
+/// [markOpen] is false (the card around it already says so).
+class OccasionListRow extends ConsumerWidget {
+  const OccasionListRow({super.key, required this.occasion, required this.divider, this.markOpen = true});
+
+  final Pocket occasion;
+  final bool divider;
+  final bool markOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final o = occasion;
+    final fmt = ref.watch(amountFormatProvider);
+    final today = ref.watch(todayProvider);
+    final total = ref.watch(placeTotalsProvider.select((t) => t.value?[o.id] ?? 0));
+    final count = ref.watch(pocketExpenseCountsProvider.select((t) => t.value?[o.id] ?? 0));
+    final span = ref.watch(placeSpansProvider.select((t) => t.value?[o.id]));
+    final open = o.finishedAt == null;
+    final when = occasionWhen(first: span?.first, last: span?.last, today: today, open: open);
+    final amount = fmt.format(total);
+    // An open one says when; a finished one also says how much is in it.
+    final note = open || count == 0 ? when : '$when · ${expenseCount(count, fmt)}';
+    return ListRow(
+      leading: EmojiTile(emoji: o.emoji),
+      title: o.name,
+      subtitleWidget: OccasionSub(note, strong: open && markOpen ? 'Open' : null),
+      trailingText: amount,
+      divider: divider,
+      semanticLabel: '${o.name}, ${open ? 'open, ' : ''}$note, $amount',
+      onTap: () => unawaited(context.push(Routes.occasion(o.id))),
     );
   }
 }
@@ -93,11 +130,7 @@ class OccasionsCard extends ConsumerWidget {
 }
 
 class _OpenOccasionRow extends StatelessWidget {
-  const _OpenOccasionRow({
-    required this.occasion,
-    required this.note,
-    required this.divider,
-  });
+  const _OpenOccasionRow({required this.occasion, required this.note, required this.divider});
 
   final Pocket occasion;
   final String note;

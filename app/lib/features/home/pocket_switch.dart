@@ -35,11 +35,11 @@ class ManagePocketsChoice extends PocketSwitchChoice {
   const ManagePocketsChoice();
 }
 
-/// An open occasion's row: open its page.
-class OpenOccasionChoice extends PocketSwitchChoice {
-  const OpenOccasionChoice(this.occasionId);
+/// A group's card: open the group's page.
+class OpenOccasionGroupChoice extends PocketSwitchChoice {
+  const OpenOccasionGroupChoice(this.groupId);
 
-  final int occasionId;
+  final int groupId;
 }
 
 /// "New occasion".
@@ -69,13 +69,9 @@ Future<PocketSwitchChoice?> showPocketSwitch(
     barrierLabel: 'Close',
     barrierColor: c.scrimPocket,
     transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (ctx, _, _) =>
-        _PocketSwitchLayer(buttonRect: buttonRect, current: current),
+    pageBuilder: (ctx, _, _) => _PocketSwitchLayer(buttonRect: buttonRect, current: current),
     transitionBuilder: (ctx, animation, _, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return FadeTransition(opacity: curved, child: child);
     },
   );
@@ -94,21 +90,14 @@ class _PocketSwitchLayer extends StatelessWidget {
       children: [
         Positioned.fromRect(
           rect: buttonRect,
-          child: PocketButton(
-            pocket: current,
-            open: true,
-            onTap: () => Navigator.of(context).pop(),
-          ),
+          child: PocketButton(pocket: current, open: true, onTap: () => Navigator.of(context).pop()),
         ),
         Positioned(
           left: 16,
           right: 16,
           top: buttonRect.bottom + 8,
           bottom: 16 + bottomInset,
-          child: const Align(
-            alignment: Alignment.topCenter,
-            child: PocketSwitchPanel(),
-          ),
+          child: const Align(alignment: Alignment.topCenter, child: PocketSwitchPanel()),
         ),
       ],
     );
@@ -117,9 +106,10 @@ class _PocketSwitchLayer extends StatelessWidget {
 
 /// The panel itself: title, one radio row per pocket with this month's
 /// total, then "Add pocket" and "Manage"; under them "Occasions": a row per
-/// open occasion with what it cost so far, then "New occasion" and "All
-/// occasions". What is under the title scrolls when it does not fit. Pops a
-/// [PocketSwitchChoice].
+/// group with an open occasion ("Tour", wearing the emoji of its newest open
+/// one, with how many are open and what they cost so far), then "New
+/// occasion" and "All occasions". What is under the title scrolls when it
+/// does not fit. Pops a [PocketSwitchChoice].
 class PocketSwitchPanel extends ConsumerWidget {
   const PocketSwitchPanel({super.key});
 
@@ -131,27 +121,20 @@ class PocketSwitchPanel extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final ym = yearMonthOfDay(today);
     final totals =
-        ref
-            .watch(
-              pocketTotalsProvider((
-                from: monthStart(ym.year, ym.month),
-                to: monthEnd(ym.year, ym.month),
-              )),
-            )
-            .value ??
+        ref.watch(pocketTotalsProvider((from: monthStart(ym.year, ym.month), to: monthEnd(ym.year, ym.month)))).value ??
         const <int, int>{};
     final hidden = ref.watch(homeTotalHiddenProvider);
     final fmt = ref.watch(amountFormatProvider);
-    final occasions = ref.watch(openOccasionsProvider);
-    final groups = ref.watch(occasionGroupsProvider).value ?? const <OccasionGroup>[];
+    final groups = groupsWithOpen(
+      ref.watch(occasionGroupsProvider).value ?? const <OccasionGroup>[],
+      ref.watch(openOccasionsProvider),
+    );
     final spent = ref.watch(placeTotalsProvider).value ?? const <int, int>{};
 
     String note(Pocket p) {
       if (hidden) return '$maskedAmount this month';
       final total = totals[p.id] ?? 0;
-      return total == 0
-          ? 'Nothing this month'
-          : '${fmt.format(total)} this month';
+      return total == 0 ? 'Nothing this month' : '${fmt.format(total)} this month';
     }
 
     return Semantics(
@@ -172,21 +155,13 @@ class PocketSwitchPanel extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Your pockets',
-                style: AppText.screenTitle.copyWith(color: c.text),
-              ),
+              Text('Your pockets', style: AppText.screenTitle.copyWith(color: c.text)),
               const SizedBox(height: 2),
-              Text(
-                'Tap one to switch to it.',
-                style: AppText.body.copyWith(color: c.text2),
-              ),
+              Text('Tap one to switch to it.', style: AppText.body.copyWith(color: c.text2)),
               const SizedBox(height: 14),
               Flexible(
                 child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(
-                    context,
-                  ).copyWith(scrollbars: false),
+                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -200,9 +175,7 @@ class PocketSwitchPanel extends ConsumerWidget {
                             selected: pockets[i].id == currentId,
                             note: note(pockets[i]),
                             trailing: _RadioMark(selected: pockets[i].id == currentId),
-                            onTap: () => Navigator.of(
-                              context,
-                            ).pop(SwitchToPocket(pockets[i].id)),
+                            onTap: () => Navigator.of(context).pop(SwitchToPocket(pockets[i].id)),
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -228,23 +201,23 @@ class PocketSwitchPanel extends ConsumerWidget {
                         Text('Occasions', style: AppText.screenTitle.copyWith(color: c.text)),
                         const SizedBox(height: 2),
                         Text(
-                          occasions.isEmpty ? 'For a trip, a wedding gift and the like.' : 'Tap one to open it.',
+                          groups.isEmpty ? 'For a trip, a wedding gift and the like.' : 'Tap one to open it.',
                           style: AppText.body.copyWith(color: c.text2),
                         ),
                         const SizedBox(height: 14),
-                        for (final o in occasions) ...[
+                        for (final (:group, :open) in groups) ...[
                           _PanelRow(
-                            emoji: o.emoji,
-                            name: o.name,
+                            emoji: open.first.emoji,
+                            name: group.name,
                             selected: false,
-                            note: occasionSoFar(
-                              group: occasionGroupName(groups, o),
-                              total: spent[o.id] ?? 0,
+                            note: occasionGroupSoFar(
+                              open: open.length,
+                              total: open.fold(0, (sum, o) => sum + (spent[o.id] ?? 0)),
                               format: fmt,
                               mask: hidden ? maskedAmount : null,
                             ),
                             trailing: const RowChevron(),
-                            onTap: () => Navigator.of(context).pop(OpenOccasionChoice(o.id)),
+                            onTap: () => Navigator.of(context).pop(OpenOccasionGroupChoice(group.id)),
                           ),
                           const SizedBox(height: 8),
                         ],
@@ -329,16 +302,11 @@ class _PanelRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppText.rowTitle.copyWith(
                               color: c.text,
-                              fontWeight: selected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
+                              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                             ),
                           ),
                         ),
-                        if (selected) ...[
-                          const SizedBox(width: 8),
-                          InUseBadge(background: c.surface),
-                        ],
+                        if (selected) ...[const SizedBox(width: 8), InUseBadge(background: c.surface)],
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -346,9 +314,7 @@ class _PanelRow extends StatelessWidget {
                       note,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.tabular(
-                        AppText.sub,
-                      ).copyWith(color: c.text3),
+                      style: AppText.tabular(AppText.sub).copyWith(color: c.text3),
                     ),
                   ],
                 ),
@@ -448,19 +414,11 @@ class InUseBadge extends StatelessWidget {
     return Container(
       height: 18,
       padding: const EdgeInsets.symmetric(horizontal: 7),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(9),
-      ),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(9)),
       alignment: Alignment.center,
       child: Text(
         'In use',
-        style: AppText.caption.copyWith(
-          fontSize: 11,
-          height: 18 / 11,
-          fontWeight: FontWeight.w800,
-          color: c.accent,
-        ),
+        style: AppText.caption.copyWith(fontSize: 11, height: 18 / 11, fontWeight: FontWeight.w800, color: c.accent),
       ),
     );
   }

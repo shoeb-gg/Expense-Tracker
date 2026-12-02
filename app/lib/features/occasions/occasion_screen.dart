@@ -78,9 +78,7 @@ class OccasionScreen extends ConsumerWidget {
     final fmt = ref.watch(amountFormatProvider);
     final today = ref.watch(todayProvider);
     final categories = ref.watch(categoriesByIdProvider);
-    final expenses = ref
-        .watch(expensesInRangeProvider((pocketId: occasion.id, from: 0, to: _allDays)))
-        .value;
+    final expenses = ref.watch(expensesInRangeProvider((pocketId: occasion.id, from: 0, to: _allDays))).value;
     final open = occasion.finishedAt == null;
 
     return Scaffold(
@@ -229,10 +227,7 @@ class _OccasionBody extends StatelessWidget {
                         style: boardText(15, 20, FontWeight.w700, color: c.onFillDim),
                       ),
                       const SizedBox(height: 2),
-                      FitTitle(
-                        amount,
-                        style: boardText(40, 48, FontWeight.w800, letterSpacing: -0.8, color: c.onFill),
-                      ),
+                      FitTitle(amount, style: boardText(40, 48, FontWeight.w800, letterSpacing: -0.8, color: c.onFill)),
                       const SizedBox(height: 6),
                       Text(
                         status,

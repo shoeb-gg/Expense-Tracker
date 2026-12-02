@@ -29,12 +29,7 @@ const int occasionGroupMaxLength = 24;
 /// The quiet line of an open occasion on Home and in the pocket panel:
 /// "Tour · 12,400 so far", or "Tour · nothing spent yet". With [mask] (Home's
 /// eye is closed) that stands in for the amount.
-String occasionSoFar({
-  required String group,
-  required int total,
-  required AmountFormat format,
-  String? mask,
-}) {
+String occasionSoFar({required String group, required int total, required AmountFormat format, String? mask}) {
   final spent = mask != null
       ? '$mask so far'
       : total == 0
@@ -42,6 +37,28 @@ String occasionSoFar({
       : '${format.format(total)} so far';
   return group.isEmpty ? '${spent[0].toUpperCase()}${spent.substring(1)}' : '$group · $spent';
 }
+
+/// The quiet line of a group in the pocket panel: "1 open · nothing spent
+/// yet", "2 open · 13,000 so far" (what its open occasions cost together).
+String occasionGroupSoFar({required int open, required int total, required AmountFormat format, String? mask}) =>
+    occasionSoFar(group: '$open open', total: total, format: format, mask: mask);
+
+/// A group of occasions and its open ones (the newest first).
+typedef GroupWithOpen = ({OccasionGroup group, List<Pocket> open});
+
+/// The groups that have an open occasion, in the order of [groups] (the order
+/// they were made), each with its occasions from [open] (the newest first, as
+/// given). An occasion whose group is not in [groups] (still loading) is left
+/// out.
+List<GroupWithOpen> groupsWithOpen(List<OccasionGroup> groups, List<Pocket> open) => [
+  for (final g in groups)
+    if ([
+          for (final o in open)
+            if (o.groupId == g.id) o,
+        ]
+        case final mine when mine.isNotEmpty)
+      (group: g, open: mine),
+];
 
 /// "1 category", "3 categories".
 String categoryCount(int n) => n == 1 ? '1 category' : '$n categories';

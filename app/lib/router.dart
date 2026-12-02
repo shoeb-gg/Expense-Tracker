@@ -33,6 +33,7 @@ import 'features/expense/details_screen.dart';
 import 'features/expense/photo_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/occasions/occasion_form_screen.dart';
+import 'features/occasions/occasion_group_screen.dart';
 import 'features/occasions/occasion_screen.dart';
 import 'features/occasions/occasions_screen.dart';
 import 'features/pockets/pocket_form_screen.dart';
@@ -73,6 +74,12 @@ abstract final class Routes {
   static const String occasions = '/occasions';
   static const String newOccasion = '/occasions/new';
 
+  /// New occasion, starting in the group [groupId].
+  static String newOccasionIn(int groupId) => '/occasions/new?group=$groupId';
+
+  /// The page of one group: its occasions, the open ones first.
+  static String occasionGroup(int id) => '/occasions/group/$id';
+
   /// The page of one occasion.
   static String occasion(int id) => '/occasion/$id';
   static String editOccasion(int id) => '/occasion/$id/edit';
@@ -90,17 +97,12 @@ abstract final class Routes {
   static String expensePhoto(int id) => '/expense/$id/photo';
 
   /// Calendar, optionally opened on the month of [day].
-  static String calendar({int? day}) =>
-      day == null ? '/calendar' : '/calendar?day=$day';
+  static String calendar({int? day}) => day == null ? '/calendar' : '/calendar?day=$day';
 
   /// Category drill-down for a day range (inclusive day numbers), in the
   /// pocket [pocket] (null: the pocket in use).
   static String category(int id, {int? from, int? to, int? pocket}) {
-    final q = [
-      if (from != null) 'from=$from',
-      if (to != null) 'to=$to',
-      if (pocket != null) 'pocket=$pocket',
-    ];
+    final q = [if (from != null) 'from=$from', if (to != null) 'to=$to', if (pocket != null) 'pocket=$pocket'];
     return q.isEmpty ? '/category/$id' : '/category/$id?${q.join('&')}';
   }
 
@@ -124,17 +126,13 @@ abstract final class Routes {
 
 int _id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '') ?? -1;
 
-int? _query(GoRouterState s, String key) =>
-    int.tryParse(s.uri.queryParameters[key] ?? '');
+int? _query(GoRouterState s, String key) => int.tryParse(s.uri.queryParameters[key] ?? '');
 
 /// Builds the router. Tests can start elsewhere with [initialLocation].
 GoRouter buildRouter({String initialLocation = Routes.home}) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
-  GoRoute top(String path, GoRouterWidgetBuilder builder) => GoRoute(
-        path: path,
-        parentNavigatorKey: rootKey,
-        builder: builder,
-      );
+  GoRoute top(String path, GoRouterWidgetBuilder builder) =>
+      GoRoute(path: path, parentNavigatorKey: rootKey, builder: builder);
 
   return GoRouter(
     navigatorKey: rootKey,
@@ -151,66 +149,33 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
         ),
         branches: [
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.home,
-                builder: (_, _) => const HomeScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen())],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.charts,
-                builder: (_, _) => const ChartsScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: Routes.charts, builder: (_, _) => const ChartsScreen())],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.reports,
-                builder: (_, _) => const ReportsScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.reminders,
-                builder: (_, _) => const RemindersScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: Routes.reminders, builder: (_, _) => const RemindersScreen())],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.settings,
-                builder: (_, _) => const SettingsScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())],
           ),
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.allExpenses,
-                builder: (_, _) => const AllExpensesScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: Routes.allExpenses, builder: (_, _) => const AllExpensesScreen())],
           ),
         ],
       ),
       // Above the shell. Specific paths come before parameter paths.
       top(
         '/add',
-        (_, s) => AddScreen(
-          day: _query(s, 'day'),
-          reminderId: _query(s, 'reminder'),
-          pocketId: _query(s, 'pocket'),
-        ),
+        (_, s) => AddScreen(day: _query(s, 'day'), reminderId: _query(s, 'reminder'), pocketId: _query(s, 'pocket')),
       ),
       top(Routes.occasions, (_, _) => const OccasionsScreen()),
-      top(Routes.newOccasion, (_, _) => const OccasionFormScreen()),
+      top(Routes.newOccasion, (_, s) => OccasionFormScreen(groupId: _query(s, 'group'))),
+      top('/occasions/group/:id', (_, s) => OccasionGroupScreen(groupId: _id(s))),
       top('/occasion/:id/edit', (_, s) => OccasionFormScreen(occasionId: _id(s))),
       top('/occasion/:id', (_, s) => OccasionScreen(occasionId: _id(s))),
       top(Routes.newReminder, (_, _) => const ReminderFormScreen()),
@@ -230,10 +195,7 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
       ),
       top(Routes.categories, (_, _) => const CategoriesScreen()),
       top(Routes.newCategory, (_, _) => const CategoryFormScreen()),
-      top(
-        '/settings/categories/:id',
-        (_, s) => CategoryFormScreen(categoryId: _id(s)),
-      ),
+      top('/settings/categories/:id', (_, s) => CategoryFormScreen(categoryId: _id(s))),
       top(Routes.pockets, (_, _) => const PocketsScreen()),
       top(Routes.newPocket, (_, _) => const PocketFormScreen()),
       top('/pockets/:id', (_, s) => PocketFormScreen(pocketId: _id(s))),

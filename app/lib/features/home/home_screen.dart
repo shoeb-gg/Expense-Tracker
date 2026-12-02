@@ -50,26 +50,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _pickMonth(YearMonth shown) async {
-    final picked = await showMonthPicker(
-      context,
-      year: shown.year,
-      month: shown.month,
-    );
+    final picked = await showMonthPicker(context, year: shown.year, month: shown.month);
     if (picked == null || !mounted) return;
-    ref.read(homeMonthProvider.notifier).show((
-      year: picked.$1,
-      month: picked.$2,
-    ));
+    ref.read(homeMonthProvider.notifier).show((year: picked.$1, month: picked.$2));
   }
 
   Future<void> _openPocketSwitch(Pocket current) async {
     final rect = screenBoxOf(_pocketButtonKey.currentContext);
     if (rect == null) return;
-    final choice = await showPocketSwitch(
-      context,
-      buttonRect: rect,
-      current: current,
-    );
+    final choice = await showPocketSwitch(context, buttonRect: rect, current: current);
     if (choice == null || !mounted) return;
     switch (choice) {
       case SwitchToPocket(:final pocketId):
@@ -78,8 +67,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         unawaited(context.push(Routes.newPocket));
       case ManagePocketsChoice():
         unawaited(context.push(Routes.pockets));
-      case OpenOccasionChoice(:final occasionId):
-        unawaited(context.push(Routes.occasion(occasionId)));
+      case OpenOccasionGroupChoice(:final groupId):
+        unawaited(context.push(Routes.occasionGroup(groupId)));
       case NewOccasionChoice():
         unawaited(context.push(Routes.newOccasion));
       case AllOccasionsChoice():
@@ -95,12 +84,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final c = context.colors;
     final pocket = ref.watch(currentPocketProvider);
     final month = ref.watch(homeShownMonthProvider);
-    final showTotal = ref.watch(
-      settingsProvider.select((s) => s.showMonthlyTotal),
-    );
-    final showCalendar = ref.watch(
-      settingsProvider.select((s) => s.showCalendarButton),
-    );
+    final showTotal = ref.watch(settingsProvider.select((s) => s.showMonthlyTotal));
+    final showCalendar = ref.watch(settingsProvider.select((s) => s.showCalendarButton));
     final hidden = ref.watch(homeTotalHiddenProvider);
     final fmt = ref.watch(amountFormatProvider);
     final today = ref.watch(todayProvider);
@@ -116,15 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final to = monthEnd(month.year, month.month);
     final expenses = pocket == null
         ? null
-        : ref
-              .watch(
-                expensesInRangeProvider((
-                  pocketId: pocket.id,
-                  from: from,
-                  to: to,
-                )),
-              )
-              .value;
+        : ref.watch(expensesInRangeProvider((pocketId: pocket.id, from: from, to: to))).value;
 
     final monthWord = monthName(month.month);
     final String caption;
@@ -167,25 +144,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               actions: [
                 if (showTotal)
                   RoundIconButton(
-                    icon: hidden
-                        ? Symbols.visibility_off_rounded
-                        : Symbols.visibility_rounded,
+                    icon: hidden ? Symbols.visibility_off_rounded : Symbols.visibility_rounded,
                     semanticLabel: hidden ? 'Show total' : 'Hide total',
-                    onTap: () =>
-                        ref.read(homeTotalHiddenProvider.notifier).toggle(),
+                    onTap: () => ref.read(homeTotalHiddenProvider.notifier).toggle(),
                   ),
                 if (showCalendar)
                   RoundIconButton(
                     icon: Symbols.calendar_month_rounded,
                     semanticLabel: 'Calendar',
                     onTap: () => context.push(
-                      Routes.calendar(
-                        day:
-                            monthIndex(month) ==
-                                monthIndex(yearMonthOfDay(today))
-                            ? null
-                            : from,
-                      ),
+                      Routes.calendar(day: monthIndex(month) == monthIndex(yearMonthOfDay(today)) ? null : from),
                     ),
                   ),
               ],
@@ -257,8 +225,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       label: 'This month',
                       semanticLabel: 'Back to this month',
                       ringColor: c.bg,
-                      onTap: () =>
-                          ref.read(homeMonthProvider.notifier).followToday(),
+                      onTap: () => ref.read(homeMonthProvider.notifier).followToday(),
                     ),
                   ),
                 ],

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/format.dart';
 import '../../data/db.dart';
 import '../../router.dart';
 import '../../state/occasions.dart';
@@ -13,7 +12,6 @@ import '../../theme/symbols.dart';
 import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
-import 'occasion_logic.dart';
 import 'occasion_parts.dart';
 
 /// Occasions (`/occasions`): every occasion, group by group ("Tour",
@@ -28,10 +26,7 @@ class OccasionsScreen extends ConsumerWidget {
     final occasions = ref.watch(occasionsProvider).value;
     final groups = ref.watch(occasionGroupsProvider).value ?? const <OccasionGroup>[];
     final totals = ref.watch(placeTotalsProvider).value ?? const <int, int>{};
-    final counts = ref.watch(pocketExpenseCountsProvider).value ?? const <int, int>{};
-    final spans = ref.watch(placeSpansProvider).value ?? const <int, DaySpan>{};
     final fmt = ref.watch(amountFormatProvider);
-    final today = ref.watch(todayProvider);
 
     /// The occasions of [group]: the open ones first, each the newest first.
     List<Pocket> of(OccasionGroup group) {
@@ -47,25 +42,6 @@ class OccasionsScreen extends ConsumerWidget {
       ];
     }
 
-    Widget row(Pocket o, {required bool divider}) {
-      final open = o.finishedAt == null;
-      final count = counts[o.id] ?? 0;
-      final span = spans[o.id];
-      final when = occasionWhen(first: span?.first, last: span?.last, today: today, open: open);
-      final amount = fmt.format(totals[o.id] ?? 0);
-      // An open one says when; a finished one also says how much is in it.
-      final note = open || count == 0 ? when : '$when · ${expenseCount(count, fmt)}';
-      return ListRow(
-        leading: EmojiTile(emoji: o.emoji),
-        title: o.name,
-        subtitleWidget: OccasionSub(note, strong: open ? 'Open' : null),
-        trailingText: amount,
-        divider: divider,
-        semanticLabel: '${o.name}, ${open ? 'open, ' : ''}$note, $amount',
-        onTap: () => unawaited(context.push(Routes.occasion(o.id))),
-      );
-    }
-
     final cards = <Widget>[
       for (final g in groups)
         if (of(g) case final items when items.isNotEmpty)
@@ -77,7 +53,8 @@ class OccasionsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < items.length; i++) row(items[i], divider: i < items.length - 1),
+                  for (var i = 0; i < items.length; i++)
+                    OccasionListRow(occasion: items[i], divider: i < items.length - 1),
                 ],
               ),
             ),
@@ -107,10 +84,7 @@ class OccasionsScreen extends ConsumerWidget {
                               title: 'No occasions yet',
                               message: 'Tap New occasion for a trip, a wedding gift and the like.',
                             ),
-                          for (var i = 0; i < cards.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 12),
-                            cards[i],
-                          ],
+                          for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: 12), cards[i]],
                           if (occasions != null) ...[
                             const SizedBox(height: 12),
                             BandCard(

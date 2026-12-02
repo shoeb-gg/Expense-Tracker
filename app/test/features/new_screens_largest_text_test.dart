@@ -62,6 +62,7 @@ void main() {
     'Reminders': Routes.reminders,
     'Add reminder': Routes.newReminder,
     'All occasions': Routes.occasions,
+    "a group's page": Routes.occasionGroup(2),
     'an open occasion': Routes.occasion(cox),
     'a finished occasion': Routes.occasion(sajek),
     'New occasion': Routes.newOccasion,

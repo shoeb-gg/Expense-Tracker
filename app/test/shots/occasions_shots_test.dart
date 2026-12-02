@@ -1,5 +1,5 @@
-/// Pictures of Occasions as built: Home's card, the pocket panel, an
-/// occasion's page, the list and the form. Compare with the approved design
+/// Pictures of Occasions as built: Home's card, the pocket panel, a group's
+/// page, an occasion's page, the list and the form. Compare with the approved design
 /// in `occasions_mock_shots_test.dart`.
 @Tags(['shots'])
 library;
@@ -62,10 +62,16 @@ void main() {
     await closeApp(tester, db);
   });
 
-  testWidgets('the pocket button lists the open ones', (tester) async {
+  testWidgets('the pocket button lists the groups with an open occasion', (tester) async {
     final db = await open(tester);
     await tester.tap(find.byType(PocketButton));
     await takeShot(tester, 'occasion_switch');
+    await closeApp(tester, db);
+  });
+
+  testWidgets("a group's page: open, then finished", (tester) async {
+    final db = await open(tester, location: Routes.occasionGroup(1));
+    await takeShot(tester, 'occasion_group');
     await closeApp(tester, db);
   });
 

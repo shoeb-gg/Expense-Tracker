@@ -22,11 +22,13 @@ import 'occasion_logic.dart';
 /// New occasion (`/occasions/new`) and Edit occasion (`/occasion/:id/edit`,
 /// with [occasionId]): a name, the group it belongs to (one of the user's
 /// groups, or a new one typed here) and an emoji. A new occasion opens its
-/// own page once saved; Edit also has "Delete occasion".
+/// own page once saved; Edit also has "Delete occasion". A new one starts in
+/// the group [groupId] when given (from a group's page).
 class OccasionFormScreen extends ConsumerStatefulWidget {
-  const OccasionFormScreen({super.key, this.occasionId});
+  const OccasionFormScreen({super.key, this.occasionId, this.groupId});
 
   final int? occasionId;
+  final int? groupId;
 
   @override
   ConsumerState<OccasionFormScreen> createState() => _OccasionFormScreenState();
@@ -82,8 +84,13 @@ class _OccasionFormScreenState extends ConsumerState<OccasionFormScreen> {
         for (final o in occasions)
           if (o.finishedAt == null) o.emoji,
       ]);
-      // The group of the newest occasion: the next one is often like it.
-      _group = (occasions.isEmpty ? null : groupOf(occasions.first)) ?? _chips.first;
+      String? given;
+      for (final g in groups) {
+        if (g.id == widget.groupId) given = g.name;
+      }
+      // The group it was started from; else the group of the newest
+      // occasion: the next one is often like it.
+      _group = given ?? (occasions.isEmpty ? null : groupOf(occasions.first)) ?? _chips.first;
       return;
     }
     for (final o in occasions) {
@@ -177,8 +184,7 @@ class _OccasionFormScreenState extends ConsumerState<OccasionFormScreen> {
     if (occasions != null && groups != null) _prepare(occasions, groups);
     final title = _isAdd ? 'New occasion' : 'Edit occasion';
     final notFound = !_isAdd && _ready && _editing == null;
-    final canSave =
-        _ready && !notFound && _name.text.trim().isNotEmpty && _emoji != null && _groupToSave.isNotEmpty;
+    final canSave = _ready && !notFound && _name.text.trim().isNotEmpty && _emoji != null && _groupToSave.isNotEmpty;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -216,12 +222,7 @@ class _OccasionFormScreenState extends ConsumerState<OccasionFormScreen> {
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          2,
-          16,
-          24 + MediaQuery.viewPaddingOf(context).bottom,
-        ),
+        padding: EdgeInsets.fromLTRB(16, 2, 16, 24 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
@@ -259,11 +260,7 @@ class _OccasionFormScreenState extends ConsumerState<OccasionFormScreen> {
                   runSpacing: 8,
                   children: [
                     for (final chip in _chips)
-                      _GroupChip(
-                        label: chip,
-                        selected: !_newGroup && chip == _group,
-                        onTap: () => _choose(chip),
-                      ),
+                      _GroupChip(label: chip, selected: !_newGroup && chip == _group, onTap: () => _choose(chip)),
                     _GroupChip(label: 'New group', selected: _newGroup, add: true, onTap: _startNewGroup),
                   ],
                 ),
@@ -394,10 +391,7 @@ class _GroupChip extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.pill.copyWith(
-                    color: c.text,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  ),
+                  style: AppText.pill.copyWith(color: c.text, fontWeight: selected ? FontWeight.w800 : FontWeight.w600),
                 ),
               ),
             ],

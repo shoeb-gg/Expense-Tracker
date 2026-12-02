@@ -411,7 +411,8 @@ phone's own scale (`MediaQuery.textScaler`), so layouts see 0.87x to 1.27x.
 | `/reminders/new` | `Routes.newReminder` | `features/reminders/reminder_form_screen.dart` `ReminderFormScreen()` |
 | `/reminders/:id` | `Routes.editReminder(id)` | `ReminderFormScreen(reminderId: id)` |
 | `/occasions` | `Routes.occasions` | `features/occasions/occasions_screen.dart` `OccasionsScreen()` |
-| `/occasions/new` | `Routes.newOccasion` | `features/occasions/occasion_form_screen.dart` `OccasionFormScreen()` |
+| `/occasions/new` | `Routes.newOccasion`, `Routes.newOccasionIn(groupId)` | `features/occasions/occasion_form_screen.dart` `OccasionFormScreen({occasionId, groupId})` |
+| `/occasions/group/:id` | `Routes.occasionGroup(id)` | `features/occasions/occasion_group_screen.dart` `OccasionGroupScreen({required groupId})` |
 | `/occasion/:id` | `Routes.occasion(id)` | `features/occasions/occasion_screen.dart` `OccasionScreen({required occasionId})` |
 | `/occasion/:id/edit` | `Routes.editOccasion(id)` | `OccasionFormScreen(occasionId: id)` |
 | `/emojis` | `Routes.emojis` | `features/emoji/all_emojis_screen.dart` (pops the chosen emoji) |

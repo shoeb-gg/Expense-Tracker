@@ -21,6 +21,7 @@ import 'package:spill_the_bills/features/expense/details_screen.dart';
 import 'package:spill_the_bills/features/expense/photo_screen.dart';
 import 'package:spill_the_bills/features/home/home_screen.dart';
 import 'package:spill_the_bills/features/occasions/occasion_form_screen.dart';
+import 'package:spill_the_bills/features/occasions/occasion_group_screen.dart';
 import 'package:spill_the_bills/features/occasions/occasion_screen.dart';
 import 'package:spill_the_bills/features/occasions/occasions_screen.dart';
 import 'package:spill_the_bills/features/pockets/pocket_form_screen.dart';
@@ -40,9 +41,7 @@ void main() {
   testWidgets('every route opens its screen above the shell', (tester) async {
     final db = openTestDatabase();
     await pumpApp(tester, db: db);
-    final router = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
-    ).read(routerProvider);
+    final router = ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(routerProvider);
     expect(find.byType(AppNavBar), findsOneWidget);
 
     Future<T> open<T extends Widget>(String location) async {
@@ -64,14 +63,10 @@ void main() {
     expect((await open<PhotoScreen>(Routes.expensePhoto(5))).expenseId, 5);
     expect((await open<CalendarScreen>(Routes.calendar())).day, isNull);
     expect((await open<CalendarScreen>(Routes.calendar(day: 20744))).day, 20744);
-    final cat = await open<CategoryScreen>(
-      Routes.category(3, from: dayOf(2026, 10, 1), to: dayOf(2026, 10, 18)),
-    );
+    final cat = await open<CategoryScreen>(Routes.category(3, from: dayOf(2026, 10, 1), to: dayOf(2026, 10, 18)));
     expect((cat.categoryId, cat.from, cat.to), (3, 20727, 20744));
     expect(cat.pocketId, isNull, reason: 'no pocket: the one in use');
-    final inPocket = await open<CategoryScreen>(
-      Routes.category(3, from: dayOf(2026, 10, 1), pocket: 2),
-    );
+    final inPocket = await open<CategoryScreen>(Routes.category(3, from: dayOf(2026, 10, 1), pocket: 2));
     expect((inPocket.categoryId, inPocket.from, inPocket.pocketId), (3, 20727, 2));
     await open<CategoriesScreen>(Routes.categories);
     expect((await open<CategoryFormScreen>(Routes.newCategory)).categoryId, isNull);
@@ -89,6 +84,9 @@ void main() {
     expect((paying.reminderId, paying.pocketId), (7, 2));
     await open<OccasionsScreen>(Routes.occasions);
     expect((await open<OccasionFormScreen>(Routes.newOccasion)).occasionId, isNull);
+    expect((await open<OccasionFormScreen>(Routes.newOccasion)).groupId, isNull);
+    expect((await open<OccasionFormScreen>(Routes.newOccasionIn(2))).groupId, 2);
+    expect((await open<OccasionGroupScreen>(Routes.occasionGroup(2))).groupId, 2);
     expect((await open<OccasionFormScreen>(Routes.editOccasion(6))).occasionId, 6);
     expect((await open<OccasionScreen>(Routes.occasion(6))).occasionId, 6);
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -96,8 +94,7 @@ void main() {
     await closeApp(tester, db);
   });
 
-  testWidgets('tabs switch in the shell; plus opens Add expense',
-      (tester) async {
+  testWidgets('tabs switch in the shell; plus opens Add expense', (tester) async {
     final db = openTestDatabase();
     await pumpApp(tester, db: db);
     AppNavBar bar() => tester.widget<AppNavBar>(find.byType(AppNavBar));
@@ -151,19 +148,11 @@ void main() {
 /// nothing left to close ends up in `SystemNavigator.pop`.
 class _AppExits {
   _AppExits(WidgetTester tester) {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (MethodCall call) async {
-        if (call.method == 'SystemNavigator.pop') count++;
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+      if (call.method == 'SystemNavigator.pop') count++;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
   }
 
   int count = 0;
@@ -186,9 +175,7 @@ void backTests() {
       'Settings': SettingsScreen,
     };
     for (final MapEntry(key: label, value: type) in tabs.entries) {
-      testWidgets('$label: Back goes to Home, not out of the app', (
-        tester,
-      ) async {
+      testWidgets('$label: Back goes to Home, not out of the app', (tester) async {
         final db = openTestDatabase();
         await pumpApp(tester, db: db);
         final exits = _AppExits(tester);
@@ -221,15 +208,11 @@ void backTests() {
       await closeApp(tester, db);
     });
 
-    testWidgets('a screen pushed above a tab closes before the tab does', (
-      tester,
-    ) async {
+    testWidgets('a screen pushed above a tab closes before the tab does', (tester) async {
       final db = openTestDatabase();
       await pumpApp(tester, db: db, location: Routes.settings);
       final exits = _AppExits(tester);
-      final router = ProviderScope.containerOf(
-        tester.element(find.byType(SettingsScreen)),
-      ).read(routerProvider);
+      final router = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen))).read(routerProvider);
 
       for (final path in [
         Routes.categories,
@@ -255,15 +238,11 @@ void backTests() {
       await closeApp(tester, db);
     });
 
-    testWidgets('Back from a sub-screen of Settings goes one step at a time', (
-      tester,
-    ) async {
+    testWidgets('Back from a sub-screen of Settings goes one step at a time', (tester) async {
       final db = openTestDatabase();
       await pumpApp(tester, db: db, location: Routes.settings);
       final exits = _AppExits(tester);
-      final router = ProviderScope.containerOf(
-        tester.element(find.byType(SettingsScreen)),
-      ).read(routerProvider);
+      final router = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen))).read(routerProvider);
       unawaited(router.push<Object?>(Routes.categories));
       await tester.pumpAndSettle();
       unawaited(router.push<Object?>(Routes.editCategory(2)));

@@ -14,6 +14,7 @@ import 'package:spill_the_bills/features/home/home_state.dart';
 import 'package:spill_the_bills/features/home/pocket_button.dart';
 import 'package:spill_the_bills/features/home/pocket_switch.dart';
 import 'package:spill_the_bills/features/occasions/occasion_form_screen.dart';
+import 'package:spill_the_bills/features/occasions/occasion_group_screen.dart';
 import 'package:spill_the_bills/features/occasions/occasion_logic.dart';
 import 'package:spill_the_bills/features/occasions/occasion_screen.dart';
 import 'package:spill_the_bills/features/occasions/occasions_screen.dart';
@@ -45,6 +46,25 @@ void main() {
   int oct(int d) => dayOf(2026, 10, d);
 
   group('the words of an occasion', () {
+    test("a group's line in the pocket panel", () {
+      expect(occasionGroupSoFar(open: 1, total: 0, format: fmt), '1 open · nothing spent yet');
+      expect(occasionGroupSoFar(open: 2, total: 1240000, format: fmt), '2 open · 12,400 so far');
+      expect(occasionGroupSoFar(open: 1, total: 500, format: fmt, mask: '•••'), '1 open · ••• so far');
+    });
+
+    test('the groups with an open occasion, in the order they were made', () {
+      final tour = OccasionGroup(id: 1, name: 'Tour', sortOrder: 0, createdAt: DateTime(2026));
+      final gifts = OccasionGroup(id: 2, name: 'Gifts', sortOrder: 1, createdAt: DateTime(2026));
+      final family = OccasionGroup(id: 3, name: 'Family', sortOrder: 2, createdAt: DateTime(2026));
+      Pocket open(int id, int group, String emoji) => _occasion().copyWith(id: id, groupId: Value(group), emoji: emoji);
+      // Newest first, as openOccasionsProvider gives them.
+      final groups = groupsWithOpen([tour, gifts, family], [open(9, 2, '💍'), open(8, 1, '🚆'), open(7, 1, '🏖️')]);
+      expect([for (final g in groups) g.group.name], ['Tour', 'Gifts']);
+      expect([for (final o in groups.first.open) o.emoji], ['🚆', '🏖️']);
+      // An occasion whose group has not loaded yet is left out.
+      expect(groupsWithOpen(const [], [open(9, 2, '💍')]), isEmpty);
+    });
+
     test('when it was: days this month, months before that', () {
       String when(int? first, int? last, {bool open = true}) =>
           occasionWhen(first: first, last: last, today: today, open: open);
@@ -203,8 +223,12 @@ void main() {
     await settle(tester);
   }
 
-  Finder inPanel(String text) =>
-      find.descendant(of: find.byType(PocketSwitchPanel), matching: find.text(text));
+  Finder inPanel(String text) => find.descendant(of: find.byType(PocketSwitchPanel), matching: find.text(text));
+
+  /// Whether the form's group chip [label] is the chosen one.
+  bool chosen(WidgetTester tester, String label) =>
+      tester.widget<Pressable>(find.ancestor(of: find.text(label), matching: find.byType(Pressable)).first).selected ??
+      false;
 
   group('Home', () {
     testWidgets('no card while no occasion is open', (tester) async {
@@ -250,10 +274,7 @@ void main() {
       final (db, ids) = await start(tester);
       await tap(tester, find.bySemanticsLabel(RegExp("Add an expense to Cox's Bazar")));
       expect(find.byType(AddScreen), findsOneWidget);
-      expect(
-        find.bySemanticsLabel(RegExp("This expense will be saved in the occasion Cox's Bazar")),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel(RegExp("This expense will be saved in the occasion Cox's Bazar")), findsOneWidget);
       await tap(tester, find.text('Snacks'));
       await keys(tester, '250');
       await tap(tester, find.text('Save'));
@@ -289,18 +310,50 @@ void main() {
       await closeApp(tester, db);
     });
 
-    testWidgets('lists the open ones; a tap opens one', (tester) async {
+    testWidgets('one card per group with an open occasion; a tap opens the group', (tester) async {
       final (db, _) = await start(tester);
       await tap(tester, find.byType(PocketButton));
       expect(inPanel('Tap one to open it.'), findsOneWidget);
-      expect(inPanel('Tour · 12,400 so far'), findsOneWidget);
-      expect(inPanel('Gifts · 5,000 so far'), findsOneWidget);
-      // Finished ones are not here.
-      expect(inPanel('Sajek Valley'), findsNothing);
-      await tap(tester, inPanel("Niece's wedding"));
+      expect(inPanel('Tour'), findsOneWidget);
+      expect(inPanel('1 open · 12,400 so far'), findsOneWidget);
+      expect(inPanel('Gifts'), findsOneWidget);
+      expect(inPanel('1 open · 5,000 so far'), findsOneWidget);
+      expect(tester.getTopLeft(inPanel('Tour')).dy, lessThan(tester.getTopLeft(inPanel('Gifts')).dy));
+      // The occasions themselves are not listed; a group wears the emoji of
+      // its newest open one (Cox's Bazar, not the finished Sajek Valley).
+      expect(inPanel("Cox's Bazar"), findsNothing);
+      expect(inPanel("Niece's wedding"), findsNothing);
+      expect(inPanel('🏖️'), findsOneWidget);
+      expect(inPanel('⛰️'), findsNothing);
+      await tap(tester, inPanel('Gifts'));
       expect(find.byType(PocketSwitchPanel), findsNothing);
-      expect(find.byType(OccasionScreen), findsOneWidget);
-      expect(find.text("Niece's wedding"), findsWidgets);
+      expect(find.byType(OccasionGroupScreen), findsOneWidget);
+      expect(find.text("Niece's wedding"), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('two open in one group: one card, both counted, the newest emoji', (tester) async {
+      final db = await sampleDatabase(tester);
+      await tester.runAsync(() async {
+        await fillSampleOccasions(db);
+        final repo = OccasionsRepo(db, pockets: PocketsRepo(db), clock: Clock.fixed(DateTime(2026, 10, 18)));
+        final sylhet = await repo.add(name: 'Sylhet trip', emoji: '🚆', groupId: 1);
+        await ExpensesRepo(db).add(pocketId: sylhet, categoryId: 3, amount: 60000, day: today, note: 'Train');
+      });
+      await pumpApp(tester, db: db);
+      await tap(tester, find.byType(PocketButton));
+      expect(inPanel('Tour'), findsOneWidget);
+      expect(inPanel('2 open · 13,000 so far'), findsOneWidget);
+      expect(inPanel('🚆'), findsOneWidget);
+      expect(inPanel('🏖️'), findsNothing);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('the eye hides what a group cost', (tester) async {
+      final (db, _) = await start(tester);
+      await tap(tester, find.bySemanticsLabel('Hide total'));
+      await tap(tester, find.byType(PocketButton));
+      expect(inPanel('1 open · $maskedAmount so far'), findsNWidgets(2));
       await closeApp(tester, db);
     });
 
@@ -321,6 +374,66 @@ void main() {
       await settle(tester);
       await tap(tester, inPanel('All occasions'));
       expect(find.byType(OccasionsScreen), findsOneWidget);
+      await closeApp(tester, db);
+    });
+  });
+
+  group("a group's page", () {
+    // The ids fillSampleOccasions gives the groups.
+    const tour = 1;
+    const gifts = 2;
+
+    testWidgets('the open ones, then the finished ones; a row opens one', (tester) async {
+      final (db, _) = await start(tester, location: Routes.occasionGroup(tour), height: 1000);
+      expect(find.text('Tour'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.text('12,400 so far'), findsOneWidget);
+      expect(find.text('Finished'), findsOneWidget);
+      expect(find.text('8,650 in all'), findsOneWidget);
+      // The card already says open: the row says only when.
+      expect(find.text('Oct 16 to 18'), findsOneWidget);
+      expect(find.text('Mar 2026 · 9 expenses'), findsOneWidget);
+      expect(tester.getTopLeft(find.text("Cox's Bazar")).dy, lessThan(tester.getTopLeft(find.text('Sajek Valley')).dy));
+      // Only this group's.
+      expect(find.text("Niece's wedding"), findsNothing);
+      await tap(tester, find.text('Sajek Valley'));
+      expect(find.byType(OccasionScreen), findsOneWidget);
+      expect(find.text('Finished · Mar 2026 · 9 expenses'), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('with none open there is no Open card', (tester) async {
+      final (db, _) = await start(tester, location: Routes.occasionGroup(gifts), open: false);
+      expect(find.text('Gifts'), findsOneWidget);
+      expect(find.text('Open'), findsNothing);
+      expect(find.text('Finished'), findsOneWidget);
+      expect(find.text("Colleague's birthday"), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('New occasion starts one in this group', (tester) async {
+      final (db, _) = await start(tester, location: Routes.occasionGroup(gifts));
+      await tap(tester, find.text('New occasion'));
+      expect(find.byType(OccasionFormScreen), findsOneWidget);
+      // The newest occasion is a Tour, but this one starts in Gifts.
+      expect(chosen(tester, 'Gifts'), isTrue);
+      expect(chosen(tester, 'Tour'), isFalse);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('Back goes where it came from', (tester) async {
+      final (db, _) = await start(tester);
+      await tap(tester, find.byType(PocketButton));
+      await tap(tester, inPanel('Tour'));
+      expect(find.byType(OccasionGroupScreen), findsOneWidget);
+      await tap(tester, find.bySemanticsLabel('Back'));
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('one that does not exist says so', (tester) async {
+      final (db, _) = await start(tester, location: Routes.occasionGroup(99));
+      expect(find.text('Group not found'), findsOneWidget);
       await closeApp(tester, db);
     });
   });
@@ -451,9 +564,6 @@ void main() {
   });
 
   group('new and edit', () {
-    Finder chip(String label) => find.ancestor(of: find.text(label), matching: find.byType(Pressable)).first;
-    bool chosen(WidgetTester tester, String label) => tester.widget<Pressable>(chip(label)).selected ?? false;
-
     testWidgets('a first occasion: starter groups, and Save opens its page', (tester) async {
       final (db, _) = await start(tester, occasions: false);
       await tap(tester, find.byType(PocketButton));
@@ -627,10 +737,7 @@ void main() {
       expect(find.text('8,650'), findsOneWidget);
       expect(find.text('Open · Since Oct 10'), findsOneWidget);
       expect(find.text('Aug 2026 · 1 expense'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text("Cox's Bazar")).dy,
-        lessThan(tester.getTopLeft(find.text('Sajek Valley')).dy),
-      );
+      expect(tester.getTopLeft(find.text("Cox's Bazar")).dy, lessThan(tester.getTopLeft(find.text('Sajek Valley')).dy));
       expect(find.text('How occasions work'), findsOneWidget);
       await tap(tester, find.text('Sajek Valley'));
       expect(find.byType(OccasionScreen), findsOneWidget);
