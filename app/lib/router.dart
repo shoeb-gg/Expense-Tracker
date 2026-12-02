@@ -27,6 +27,7 @@ import 'features/data/export_screen.dart';
 import 'features/data/import_columns_screen.dart';
 import 'features/data/import_review_screen.dart';
 import 'features/data/import_screen.dart';
+import 'features/emoji/all_emojis_screen.dart';
 import 'features/expense/details_screen.dart';
 import 'features/expense/photo_screen.dart';
 import 'features/home/home_screen.dart';
@@ -100,6 +101,9 @@ abstract final class Routes {
   static const String backup = '/settings/backup';
   static const String importColumns = '/settings/import/columns';
   static const String importReview = '/settings/import/review';
+
+  /// All emojis, with a search. Pops with the emoji picked (a `String`).
+  static const String emojis = '/emojis';
 }
 
 int _id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '') ?? -1;
@@ -210,6 +214,7 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
       top(Routes.backup, (_, _) => const BackupScreen()),
       top(Routes.importColumns, (_, _) => const ImportColumnsScreen()),
       top(Routes.importReview, (_, _) => const ImportReviewScreen()),
+      top(Routes.emojis, (_, _) => const AllEmojisScreen()),
     ],
   );
 }

@@ -18,6 +18,7 @@ import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/providers.dart';
 import 'package:spill_the_bills/widgets/kit.dart';
 
+import '../../support/emoji.dart';
 import '../../support/pocket_samples.dart';
 import '../../support/shots.dart';
 import '../../support/text_cut.dart';
@@ -62,29 +63,7 @@ void main() {
       expect(firstUnusedEmoji(['👛']), '💰');
       expect(firstUnusedEmoji(['👛', '💰', '🏠']), '🛒');
       expect(firstUnusedEmoji(const []), '👛');
-      final all = [for (final g in pocketEmojiGroups) ...g.emojis];
-      expect(firstUnusedEmoji(all), '👛');
-    });
-
-    test('four groups of six', () {
-      expect(pocketEmojiGroups.map((g) => g.title), [
-        'Everyday',
-        'Work',
-        'Trips and events',
-        'Everything else',
-      ]);
-      expect(pocketEmojiGroups.every((g) => g.emojis.length == 6), isTrue);
-    });
-
-    test('lastEmoji keeps only an emoji typed last', () {
-      expect(lastEmoji('🐱'), '🐱');
-      expect(lastEmoji('ab🎈'), '🎈');
-      expect(lastEmoji('👍🏽'), '👍🏽');
-      expect(lastEmoji('🇮🇳'), '🇮🇳');
-      expect(lastEmoji('❤️'), '❤️');
-      expect(lastEmoji('a'), isNull);
-      expect(lastEmoji('7'), isNull);
-      expect(lastEmoji(''), isNull);
+      expect(firstUnusedEmoji(pocketStartEmojis), '👛');
     });
   });
 
@@ -302,6 +281,8 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, '  Holiday fund ');
       await settle(tester);
+      // A new pocket's emoji is in "Money"; the party one is under "Events".
+      await tapEmojiTab(tester, 'Events');
       await tester.tap(find.bySemanticsLabel('🎉'));
       await settle(tester);
       await tester.tap(find.text('Save'));
@@ -570,6 +551,7 @@ void main() {
       final db = await sampleDatabase(tester);
       final ids = (await tester.runAsync(() => addMockupPockets(db)))!;
       await _open(tester, db, Routes.editPocket(ids.business));
+      await tapEmojiTab(tester, 'Shopping');
       await tester.tap(find.bySemanticsLabel('💻'));
       await settle(tester);
       await tester.tap(find.text('Save'));

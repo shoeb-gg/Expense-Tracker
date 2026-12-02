@@ -12,6 +12,7 @@ import '../../theme/symbols.dart';
 import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
+import '../emoji/emoji_card.dart';
 import 'pocket_emojis.dart';
 
 /// Longest pocket name the field takes.
@@ -19,7 +20,7 @@ const int pocketNameMaxLength = 40;
 
 /// Add pocket (`/pockets/new`) and Edit pocket (`/pockets/:id`, with
 /// [pocketId]): the PocketAdd and PocketEdit boards. A name, an emoji from
-/// four groups or from the keyboard, and Save in the header.
+/// the library or the search of all emojis, and Save in the header.
 class PocketFormScreen extends ConsumerStatefulWidget {
   const PocketFormScreen({super.key, this.pocketId});
 
@@ -31,8 +32,6 @@ class PocketFormScreen extends ConsumerStatefulWidget {
 
 class _PocketFormScreenState extends ConsumerState<PocketFormScreen> {
   final TextEditingController _name = TextEditingController();
-  final TextEditingController _emojiInput = TextEditingController();
-  final FocusNode _emojiFocus = FocusNode();
   String? _emoji;
   Pocket? _editing;
   bool _ready = false;
@@ -49,8 +48,6 @@ class _PocketFormScreenState extends ConsumerState<PocketFormScreen> {
   @override
   void dispose() {
     _name.dispose();
-    _emojiInput.dispose();
-    _emojiFocus.dispose();
     super.dispose();
   }
 
@@ -68,22 +65,6 @@ class _PocketFormScreenState extends ConsumerState<PocketFormScreen> {
         _emoji = p.emoji;
         _name.text = p.name;
       }
-    }
-  }
-
-  void _onEmojiTyped(String text) {
-    final emoji = lastEmoji(text);
-    _emojiInput.clear();
-    if (emoji == null) return;
-    setState(() => _emoji = emoji);
-    _emojiFocus.unfocus();
-  }
-
-  void _openEmojiKeyboard() {
-    if (_emojiFocus.hasFocus) {
-      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
-    } else {
-      _emojiFocus.requestFocus();
     }
   }
 
@@ -260,85 +241,9 @@ class _PocketFormScreenState extends ConsumerState<PocketFormScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          BandCard(
-            title: 'Emoji',
-            bodyPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final group in pocketEmojiGroups) ...[
-                  Text(
-                    group.title,
-                    style: AppText.overline.copyWith(color: c.text3),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (final e in group.emojis)
-                        _EmojiCell(
-                          emoji: e,
-                          selected: e == _emoji,
-                          onTap: () => setState(() => _emoji = e),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                const SizedBox(height: 4),
-                SizedBox(
-                  height: 44,
-                  child: Pressable(
-                    onTap: _openEmojiKeyboard,
-                    color: c.surface2,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Symbols.keyboard_rounded,
-                          size: 20,
-                          color: c.text3,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Pick any emoji from your keyboard',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.segment.copyWith(color: c.text2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // Receives the emoji typed on the keyboard; never seen.
-                SizedBox(
-                  height: 0,
-                  child: OverflowBox(
-                    maxHeight: 1,
-                    child: Opacity(
-                      opacity: 0,
-                      child: SizedBox(
-                        width: 1,
-                        height: 1,
-                        child: TextField(
-                          controller: _emojiInput,
-                          focusNode: _emojiFocus,
-                          onChanged: _onEmojiTyped,
-                          showCursor: false,
-                          enableInteractiveSelection: false,
-                          decoration: const InputDecoration.collapsed(
-                            hintText: '',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          EmojiCard(
+            value: emoji,
+            onChanged: (e) => setState(() => _emoji = e),
           ),
           if (_isAdd) ...[
             const SizedBox(height: 12),
@@ -364,40 +269,6 @@ class _PocketFormScreenState extends ConsumerState<PocketFormScreen> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _EmojiCell extends StatelessWidget {
-  const _EmojiCell({
-    required this.emoji,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String emoji;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: Pressable(
-        onTap: onTap,
-        selected: selected,
-        semanticLabel: emoji,
-        color: selected ? c.accentSoft : c.tile,
-        borderRadius: BorderRadius.circular(14),
-        border: selected ? Border.all(color: c.accent, width: 2) : null,
-        child: ExcludeSemantics(
-          child: Center(
-            child: Text(emoji, style: AppText.emoji.copyWith(fontSize: 22)),
-          ),
-        ),
       ),
     );
   }

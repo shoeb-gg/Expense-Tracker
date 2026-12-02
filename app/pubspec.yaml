@@ -76,6 +76,7 @@ dev_dependencies:
   # and of icon codepoints. Never import it from lib/: the app's icons are
   # lib/theme/symbols.dart. A dev dependency's fonts are not bundled.
   material_symbols_icons: ^4.2960.0
+  unicode_emojis: ^0.6.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

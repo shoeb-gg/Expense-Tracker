@@ -11,6 +11,8 @@ import '../../theme/symbols.dart';
 import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
+import '../emoji/emoji_card.dart';
+import '../emoji/emoji_library.dart';
 import 'category_parts.dart';
 
 /// Add category / Edit category (boards "Add category", "Edit category"):
@@ -30,7 +32,6 @@ class CategoryFormScreen extends ConsumerStatefulWidget {
 class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
-  final _emojiFocus = FocusNode();
   final _budget = TextEditingController();
   final _budgetFocus = FocusNode();
   String _emoji = newCategoryEmoji;
@@ -60,7 +61,6 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   void dispose() {
     _name.dispose();
     _nameFocus.dispose();
-    _emojiFocus.dispose();
     _budget.dispose();
     _budgetFocus.dispose();
     super.dispose();
@@ -243,29 +243,12 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    BandCard(
-                      title: 'Emoji',
-                      bodyPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                      child: Stack(
-                        children: [
-                          EmojiPicker(
-                            value: _emoji,
-                            onChanged: (e) => setState(() => _emoji = e),
-                            onKeyboard: () {
-                              _nameFocus.unfocus();
-                              _emojiFocus.requestFocus();
-                            },
-                          ),
-                          Positioned(
-                            left: 0,
-                            bottom: 0,
-                            child: KeyboardEmojiCatcher(
-                              focusNode: _emojiFocus,
-                              onEmoji: (e) => setState(() => _emoji = e),
-                            ),
-                          ),
-                        ],
-                      ),
+                    // A new category opens on the first group, not on the
+                    // one that happens to hold its starting label emoji.
+                    EmojiCard(
+                      value: _emoji,
+                      onChanged: (e) => setState(() => _emoji = e),
+                      startGroup: _emoji == newCategoryEmoji ? emojiLibrary.first.title : null,
                     ),
                   ],
                 ),

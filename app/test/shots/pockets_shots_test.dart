@@ -10,6 +10,7 @@ import 'package:spill_the_bills/data/pockets_repo.dart';
 import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/providers.dart';
 
+import '../support/emoji.dart';
 import '../support/pocket_samples.dart';
 import '../support/shots.dart';
 
@@ -80,6 +81,7 @@ void main() {
     await pumpApp(tester, db: db, location: Routes.newPocket);
     await takeShot(tester, 'pockets_add');
     await tester.enterText(find.byType(EditableText).first, 'Holiday fund');
+    await tapEmojiTab(tester, 'Events');
     await tester.tap(find.bySemanticsLabel('🎉'));
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(tester);
@@ -119,6 +121,7 @@ void main() {
       );
       await settle(tester);
       await tester.enterText(find.byType(EditableText).first, pocket);
+      await tapEmojiTab(tester, 'Events');
       await tester.tap(find.bySemanticsLabel('🎉'));
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(tester);

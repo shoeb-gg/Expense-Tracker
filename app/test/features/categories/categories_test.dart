@@ -12,6 +12,7 @@ import 'package:spill_the_bills/theme/tokens.dart';
 import 'package:spill_the_bills/widgets/kit.dart';
 
 import '../../support/board.dart';
+import '../../support/emoji.dart';
 import '../../support/shots.dart';
 import '../../support/test_db.dart';
 import '../../support/text_cut.dart';
@@ -20,18 +21,10 @@ Future<List<ExpenseCategory>> cats(WidgetTester tester, AppDatabase db) async =>
     (await tester.runAsync(() => CategoriesRepo(db).all()))!;
 
 void main() {
-  test('emoji from the keyboard: only emoji count', () {
-    expect(isEmojiGrapheme('\u{1F984}'), isTrue);
-    expect(isEmojiGrapheme('☕'), isTrue);
-    expect(isEmojiGrapheme('a'), isFalse);
-    expect(isEmojiGrapheme('7'), isFalse);
-    expect(lastEmoji('ab\u{1F436}c'), '\u{1F436}');
-    expect(lastEmoji('\u{1F44D}\u{1F3FD}'), '\u{1F44D}\u{1F3FD}');
-    expect(lastEmoji('hello'), isNull);
+  test('the name of a colour', () {
     expect(colorName(CategoryColor.cyan.argb), 'Cyan');
     expect(colorName(CategoryColor.slate.argb), 'Slate');
     expect(colorName(0xFF123456), 'Custom');
-    expect(categoryEmojiGroups.expand((g) => g.emojis).length, 36);
   });
 
   testWidgets('add a category: Save waits for a name; it goes before '
@@ -47,10 +40,14 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Blue'));
     await tester.pump();
     expect(find.text('Blue'), findsOneWidget);
-    await tester.ensureVisible(find.text('\u{1F436}'));
+    // The dog is under "Other" in the emoji card.
+    await tester.ensureVisible(find.text('Search all emojis'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('\u{1F436}'));
+    await tapEmojiTab(tester, 'Other');
+    await tester.tap(find.bySemanticsLabel('\u{1F436}'));
     await tester.pump();
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
     await tester.tap(save);
     await settleFor(tester);
     final all = await cats(tester, db);
@@ -289,26 +286,6 @@ void main() {
     );
     expect((await cats(tester, db)).length, 15);
     await tester.pump(const Duration(seconds: 5));
-    await closeApp(tester, db);
-  });
-
-  testWidgets('emoji from the phone keyboard', (tester) async {
-    final db = openTestDatabase();
-    await pumpApp(tester, db: db, location: Routes.newCategory);
-    await tester.ensureVisible(find.text('Pick any emoji from your keyboard'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pick any emoji from your keyboard'));
-    await tester.pump();
-    final catcher = find.descendant(
-      of: find.byType(KeyboardEmojiCatcher),
-      matching: find.byType(TextField),
-    );
-    expect(tester.widget<TextField>(catcher).focusNode!.hasFocus, isTrue);
-    await tester.enterText(catcher, '\u{1F984}');
-    await tester.pump();
-    await tester.drag(find.byType(ListView), const Offset(0, 2000));
-    await tester.pumpAndSettle();
-    expect(find.text('\u{1F984}'), findsOneWidget, reason: 'preview tile');
     await closeApp(tester, db);
   });
 
