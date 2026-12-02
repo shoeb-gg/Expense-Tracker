@@ -20,7 +20,18 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scop
 - **Expenses are stored per pocket.** Each expense carries the pocket it belongs to. There is always a Default pocket.
 - **Stored once for the whole app:** categories, the words type to add has learned, and settings.
 - **Receipt photos** belong to their expense and are removed with it. Deleting a pocket removes its expenses and their photos.
-- **Combined view of all pockets (later):** the storage must allow it without changes to existing data.
+- **Combined view of all pockets:** built 2026-12-02 as All expenses. It reads one month of expenses across every pocket and occasion; nothing in the stored data changed for it.
+
+## Occasions (built 2026-12-02)
+- **An occasion is a pocket row with a group.** Its expenses point at it exactly like a pocket's, so every query that takes a pocket leaves them out, and no total, chart or budget had to learn about occasions.
+- **Groups** ("Tour", "Gifts", or the user's own) have their own table. A group no occasion uses is removed.
+- **Finished** is a time stamp on the row. A finished occasion leaves Home and Add expense; its expenses stay.
+- **Listing:** the pockets repository lists rows without a group, the occasions repository the rows with one.
+
+## Bill reminders (built 2026-12-02)
+- **Stored on the phone** like everything else: name, category, pocket, optional amount, repeat (daily, weekly, monthly), time of day, and the day it is next due.
+- **Notifications:** flutter_local_notifications, scheduled on the phone (inexact alarms that also fire while the phone is idle, so no exact-alarm permission is needed). No server and no push service. Each reminder has two: "X is due today" at its time on the due day, and from the day after a daily "X is still to pay". Paying or skipping moves the due day and everything is scheduled again.
+- **Paying** opens Add expense filled in; saving it moves the reminder to its next date.
 
 ## Charts
 - **fl_chart**, plus custom-painted touches where needed (for example the ring chart center).

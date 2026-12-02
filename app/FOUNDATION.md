@@ -50,12 +50,18 @@ lib/
   data/                db.dart (+ db.g.dart), repositories, PhotoStore, maintenance
   backup/              Google Drive backup: zip format + restore, Drive HTTPS client,
                        Google sign-in wrapper, BackupService
+  reminders/           reminder_notifications.dart: what to schedule, and the phone's
+                       notifications (flutter_local_notifications)
   state/               providers.dart (all providers), settings.dart, budgets.dart,
-                       backup.dart (BackupController)
+                       backup.dart (BackupController), reminders.dart, occasions.dart
   theme/               tokens.dart (AppColors), text.dart (AppText), app_theme.dart,
                        symbols.dart (Symbols: every icon the app uses)
   widgets/             shared UI kit; import 'widgets/kit.dart' for all of it
-  features/<area>/     one file per screen (placeholders now)
+  features/<area>/     one file per screen; shared pieces in <area>_parts.dart and
+                       words/rules without widgets in <area>_logic.dart
+                       (emoji/ is the emoji card and "All emojis", used by the
+                       category, pocket and occasion forms; expense/row_actions.dart
+                       is the tap and hold of an expense row, used by every list)
 test/
   core/ data/ app/ widgets/   unit and widget tests
   shots/               screenshot tests (tag: shots)
@@ -236,7 +242,12 @@ word list. When the user picks/changes the category by hand, learn
 ## Data: `lib/data/`
 
 Tables (Dart data classes in brackets): `Pockets` [`Pocket`]: id, name, emoji,
-sortOrder, isDefault, createdAt. `Categories` [`ExpenseCategory`, not
+sortOrder, isDefault, createdAt, groupId (null for a real pocket; set for an
+occasion), finishedAt (an occasion that is over). `OccasionGroups`
+[`OccasionGroup`]: id, name, sortOrder, createdAt. `Reminders` [`Reminder`]:
+id, pocketId, categoryId, name, amount (minor units or null), repeat (0 daily,
+1 weekly, 2 monthly), weekday (1 to 7), monthDay (1 to 31), minuteOfDay,
+nextDue (a day), createdAt. Schema 4 added these. `Categories` [`ExpenseCategory`, not
 `Category`, which Flutter already has]: id, name, emoji, color (ARGB int),
 sortOrder, isMisc, createdAt. `Expenses` [`Expense`]: id, pocketId, categoryId,
 amount, note ('' = no title), day, createdAt, updatedAt, photoPath (file name
@@ -259,7 +270,10 @@ month, total, count}>`; `watchTotal(pocketId, from, to)`;
 `watchAllTimeTotal(pocketId)`; `watchDaySpan(pocketId)` -> `({int? first, int?
 last})`; `watchCount(pocketId, {from, to})`, `count(...)`;
 `watchPocketTotals(from, to)` -> `Map<pocketId, minor>`; `exists({pocketId,
-day, amount, categoryId, note})` (import duplicates); `photoNames()`.
+day, amount, categoryId, note})` (import duplicates); `photoNames()`;
+`watchDaySpans()` -> first and last day per pocket or occasion;
+`watchAllInRange(from, to)` -> every pocket's and occasion's expenses, newest
+first (All expenses).
 
 **CategoriesRepo** (`categoriesRepoProvider`): `watchAll()`, `all()`,
 `get(id)`, `misc()`, `findByName(name)`, `nameExists(name, {exceptId})`,
@@ -273,7 +287,29 @@ its learned words are forgotten; throws `StateError` for Miscellaneous),
 `defaultPocket()`, `nameExists(name, {exceptId})`, `add({name, emoji})` -> id,
 `update(Pocket)` (name, emoji), `reorder(ids)`, `delete(id)` -> deleted
 expense count (also deletes their photo files; throws `StateError` for the
-default pocket), `countExpenses(id)`, `watchExpenseCounts()`.
+default pocket), `countExpenses(id)`, `watchExpenseCounts()`. It lists real
+pockets only (no group); `watchPlaces()` -> `Map<id, Pocket>` of the pockets
+and the occasions together, to name where an expense belongs.
+
+**OccasionsRepo** (`occasionsRepoProvider`, in `state/occasions.dart`): an
+occasion is a `Pocket` row with a `groupId`, so its expenses never count in a
+pocket. `watchGroups()`, `groups()`, `groupNamed(name)` -> id (made when
+new), `watchAll()`, `all()`, `nameExists(name, {exceptId})`, `add({name,
+emoji, groupId})` -> id, `update(Pocket)`, `finish(id)`, `reopen(id)`,
+`delete(id)` -> deleted expense count (a group nothing uses goes too).
+Providers: `occasionGroupsProvider`, `occasionsProvider`,
+`openOccasionsProvider`, `occasionProvider(id)`, `placeTotalsProvider`,
+`placeSpansProvider`; `placesProvider` is in providers.dart.
+
+**RemindersRepo** (`remindersRepoProvider`, in `state/reminders.dart`):
+`watchAll()`, `all()`, `get(id)`, `add({pocketId, categoryId, name, amount,
+repeat, weekday, monthDay, minuteOfDay})` -> id, `update(Reminder)`,
+`markDone(id)` -> the reminder as it was (for Undo), `setNextDue(id, day)`,
+`delete(id)`. Change reminders through `ref.read(reminderActionsProvider)`
+(`markDone`, `undoDone`, `syncNotifications`), so the phone's notifications
+follow. Providers: `remindersProvider`, `dueRemindersProvider`,
+`upcomingRemindersProvider`, `reminderProvider(id)`. Tests replace
+`reminderNotificationsProvider` with a fake (`pumpApp(notifications:)`).
 
 **LearnedWordsRepo** (`learnedWordsRepoProvider`): `learn(word, categoryId)`,
 `learnAll(words, categoryId)`, `lookup(words)` -> `Map<word, id>`,
@@ -365,8 +401,17 @@ phone's own scale (`MediaQuery.textScaler`), so layouts see 0.87x to 1.27x.
 | `/` tab | `Routes.home` | `features/home/home_screen.dart` `HomeScreen()` |
 | `/charts` tab | `Routes.charts` | `features/charts/charts_screen.dart` `ChartsScreen()` |
 | `/reports` tab | `Routes.reports` | `features/reports/reports_screen.dart` `ReportsScreen()` |
+| `/reminders` tab | `Routes.reminders` | `features/reminders/reminders_screen.dart` `RemindersScreen()` |
 | `/settings` tab | `Routes.settings` | `features/settings/settings_screen.dart` `SettingsScreen()` |
-| `/add?day=` | `Routes.add({day})` | `features/add/add_screen.dart` `AddScreen({int? day, int? expenseId})` |
+| `/all` tab | `Routes.allExpenses` | `features/all_expenses/all_expenses_screen.dart` `AllExpensesScreen()` |
+| `/add?day=&reminder=&pocket=` | `Routes.add({day, reminder, pocket})` | `features/add/add_screen.dart` `AddScreen({int? day, int? expenseId, int? reminderId, int? pocketId})` (`reminder`: paying that bill; `pocket`: save in that pocket or occasion) |
+| `/reminders/new` | `Routes.newReminder` | `features/reminders/reminder_form_screen.dart` `ReminderFormScreen()` |
+| `/reminders/:id` | `Routes.editReminder(id)` | `ReminderFormScreen(reminderId: id)` |
+| `/occasions` | `Routes.occasions` | `features/occasions/occasions_screen.dart` `OccasionsScreen()` |
+| `/occasions/new` | `Routes.newOccasion` | `features/occasions/occasion_form_screen.dart` `OccasionFormScreen()` |
+| `/occasion/:id` | `Routes.occasion(id)` | `features/occasions/occasion_screen.dart` `OccasionScreen({required occasionId})` |
+| `/occasion/:id/edit` | `Routes.editOccasion(id)` | `OccasionFormScreen(occasionId: id)` |
+| `/emojis` | `Routes.emojis` | `features/emoji/all_emojis_screen.dart` (pops the chosen emoji) |
 | `/expense/:id` | `Routes.expense(id)` | `features/expense/details_screen.dart` `ExpenseDetailsScreen({required expenseId})` |
 | `/expense/:id/edit` | `Routes.editExpense(id)` | `AddScreen(expenseId: id)` |
 | `/expense/:id/photo` | `Routes.expensePhoto(id)` | `features/expense/photo_screen.dart` `PhotoScreen({required expenseId})` |
@@ -384,6 +429,10 @@ phone's own scale (`MediaQuery.textScaler`), so layouts see 0.87x to 1.27x.
 | `/settings/import/review` | `Routes.importReview` | `features/data/import_review_screen.dart` `ImportReviewScreen()` |
 | `/settings/backup` | `Routes.backup` | `features/backup/backup_screen.dart` `BackupScreen()` |
 
+- The bottom bar has Home, Insights, plus, Reminders, Settings. Insights is
+  one tab for three shell branches: it opens a menu (`showInsightsMenu`) for
+  Charts, Reports and All expenses (`InsightsView`, `ShellBranch` in
+  `widgets/app_shell.dart`).
 - Tabs: `context.go(Routes.charts)`. Everything else: `context.push(...)`
   (opens above the shell, no bottom bar; Back and the system back gesture
   return). Close with `context.pop([result])`; `await context.push<T>(...)`
@@ -460,6 +509,14 @@ except Oct 17's snack (135), which has no title as on the Home boards.
 
 Unit tests of repositories: `openTestDatabase()` (in-memory, seeded).
 Provider tests: `ProviderContainer.test(retry: (_, _) => null, overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(Clock.fixed(mockupNow))])`.
+
+## Emoji picker: `features/emoji/`
+
+`EmojiCard({required String value, required ValueChanged<String> onChanged,
+String? startGroup})` is the "Emoji" card of every form: the built-in library
+(`emojiLibrary`, nine groups of 18) as tabs, and "Search all emojis"
+(`Routes.emojis`) for the rest. `emoji_data.dart` (every emoji with its name
+and search words) is generated: `dart run tool/emoji_data.dart`.
 
 ## Decisions taken here (not spelled out in BUILD_LIST)
 

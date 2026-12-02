@@ -37,7 +37,9 @@ import 'package:spill_the_bills/state/providers.dart';
 
 import '../support/add_support.dart';
 import '../support/board.dart' show settleFor;
+import '../support/occasion_samples.dart';
 import '../support/pocket_samples.dart';
+import '../support/reminder_samples.dart';
 import '../support/shots.dart';
 
 /// True when the run should write into `docs/screenshots/` (the repo root).
@@ -197,6 +199,30 @@ final List<Shot> _scenes = <Shot>[
         ],
       );
       expect(find.text('Backed up'), findsOneWidget);
+    },
+  ),
+  (
+    name: 'reminders',
+    scene: (tester, db) async {
+      await tester.runAsync(() => fillSampleReminders(db));
+      await _open(tester, db, location: Routes.reminders);
+      expect(find.text('Electric Bill'), findsOneWidget);
+    },
+  ),
+  (
+    name: 'occasion',
+    scene: (tester, db) async {
+      final ids = await tester.runAsync(() => fillSampleOccasions(db));
+      await _open(tester, db, location: Routes.occasion(ids!.cox));
+      expect(find.text('12,400'), findsWidgets);
+    },
+  ),
+  (
+    name: 'all',
+    scene: (tester, db) async {
+      await tester.runAsync(() => fillSampleOccasions(db));
+      await _open(tester, db, location: Routes.allExpenses);
+      expect(find.text('51,955'), findsOneWidget);
     },
   ),
 ];

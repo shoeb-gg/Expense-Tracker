@@ -19,18 +19,26 @@ Write down what you spend. See where your money goes. Everything stays on your o
 <p align="center">
   <img src="docs/screenshots/budgets.png" width="200" alt="Budgets: a ring around each category shows how much of its monthly budget is used">
   <img src="docs/screenshots/backup.png" width="200" alt="Google Drive backup: the last backup, restore, and Back up now">
+  <img src="docs/screenshots/reminders.png" width="200" alt="Reminders: the bills that are due and the ones coming up">
+  <img src="docs/screenshots/occasion.png" width="200" alt="An occasion: what a trip cost, by category and day by day">
+</p>
+<p align="center">
+  <img src="docs/screenshots/all.png" width="200" alt="All expenses: one month of every pocket and occasion together">
 </p>
 
 ## ✨ What you can do
 
 - ⚡ **Add an expense in seconds.** Pick a category, type the amount on the keypad, done. The keypad has a built-in calculator, so you can type `120 + 30`.
 - ⌨️ **Or just type a sentence.** Write something like `coffee 120` or `250 taxi`. The app finds the amount, the title and the category. If it meets a new word, you pick the category once, and it remembers next time.
-- 🎨 **Colourful emoji categories.** Add your own, change them, and put them in the order you like.
+- 🎨 **Colourful emoji categories.** Add your own, change them, and put them in the order you like. Pick an emoji from nine built-in groups, or search all of them by name.
 - 📅 **Calendar.** See the whole month with the total for each day. Tap a day to see what you spent.
 - 📊 **Charts.** Look at a week, a month, a year, or any dates you choose. See your spending by category, your biggest days, or how it changes over time.
 - 🧾 **Reports.** See your all-time total, your average month, and a table of every month. Pick a year to see it at a glance.
 - 🎯 **Monthly budgets.** Give a category a budget, like Snacks 5,000 a month. When you add an expense, and next to each expense on Home, a ring around the category shows how much is used: green, then yellow from 90%, then red once you go over. A short message tells you when you pass 90% and when you go over, and by how much.
 - 👛 **Pockets.** Keep money apart, for example Home, Trip and Work. Each pocket has its own expenses. You can move an expense to another pocket later.
+- 🏖️ **Occasions.** For one-time spending like a trip or a wedding gift. Start one, add its expenses, and see what it cost in total, by category and day by day. Its expenses stay out of your monthly totals. Finish it when it is over; you can open it again any time.
+- 🗂️ **All expenses.** One month of everything together: every pocket and every occasion, with one total and where it went.
+- 🔔 **Bill reminders.** Set a bill to come daily, weekly or monthly, at the time you choose. Your phone reminds you every day until you mark it paid, and paying adds the expense for you.
 - 📷 **Receipt photos.** Add a photo to an expense, from the camera or from your gallery.
 - 📤 **Export and import.** Save your expenses as an Excel or CSV file. Bring expenses in from a CSV, Excel or JSON file.
 - 🎭 **Three colour themes,** each in dark and light. In Settings, choose Dark, Light or System (System follows your phone).
@@ -43,7 +51,7 @@ Write down what you spend. See where your money goes. Everything stays on your o
 
 - 🚫 **No sign-up.** There is no account to make. Google sign-in is only for the backup, and only if you turn it on.
 - 🧼 **No ads and no tracking.**
-- 📴 **Works offline.** The only thing that ever goes online is the Google Drive backup, if you turn it on.
+- 📴 **Works offline.** The only thing that ever goes online is the Google Drive backup, if you turn it on. Bill reminders are set on the phone itself.
 - 🔐 **Your backups are yours.** They go to your own Google Drive. The app can only see the backup files it made, nothing else in your Drive, and nobody else gets a copy.
 
 ## 📲 How to install
