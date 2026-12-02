@@ -227,8 +227,8 @@ class MockTabs extends StatelessWidget {
   }
 }
 
-/// The small menu that the Insights tab opens: Charts or Reports. Drawn
-/// like the app's press-and-hold menu, just above the tab.
+/// The small menu that the Insights tab opens: Charts, Reports or All
+/// expenses. Drawn like the app's press-and-hold menu, just above the tab.
 class MockInsightsMenu extends StatelessWidget {
   const MockInsightsMenu({super.key});
 
@@ -270,7 +270,11 @@ class MockInsightsMenu extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [item(Symbols.donut_small_rounded, 'Charts'), item(Symbols.bar_chart_rounded, 'Reports')],
+                children: [
+                  item(Symbols.donut_small_rounded, 'Charts'),
+                  item(Symbols.bar_chart_rounded, 'Reports'),
+                  item(ms.Symbols.stacks_rounded, 'All expenses'),
+                ],
               ),
             ),
           ),

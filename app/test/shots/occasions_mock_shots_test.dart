@@ -246,11 +246,10 @@ class _Radio extends StatelessWidget {
 
 /// A quiet button of the pocket panel ("Add pocket", "Manage").
 class _PanelButton extends StatelessWidget {
-  const _PanelButton(this.label, {this.icon, this.chevron = false});
+  const _PanelButton(this.label, {this.icon});
 
   final String label;
   final IconData? icon;
-  final bool chevron;
 
   @override
   Widget build(BuildContext context) {
@@ -263,10 +262,6 @@ class _PanelButton extends StatelessWidget {
         children: [
           if (icon != null) ...[Icon(icon, size: 20, color: c.accent), const SizedBox(width: 6)],
           Text(label, style: AppText.buttonQuiet.copyWith(color: c.text)),
-          if (chevron) ...[
-            const SizedBox(width: 2),
-            Icon(Symbols.chevron_right_rounded, size: 20, color: c.text3),
-          ],
         ],
       ),
     );
@@ -289,9 +284,12 @@ class _SectionLabel extends StatelessWidget {
 /// Home's pocket button, opened: the pockets as today, then the open
 /// occasions and a way to all of them. Drawn like the app's own panel.
 class _SwitchPanel extends ConsumerWidget {
-  const _SwitchPanel({required this.buttonRect});
+  const _SwitchPanel({required this.buttonRect, this.open = const [_cox, _wedding]});
 
   final Rect buttonRect;
+
+  /// The occasions that are open now.
+  final List<_Occasion> open;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -332,9 +330,23 @@ class _SwitchPanel extends ConsumerWidget {
                     selected: true,
                     trailing: const _Radio(selected: true),
                   ),
-                  const SizedBox(height: 16),
-                  const _SectionLabel('Open occasions'),
-                  for (final o in const [_cox, _wedding]) ...[
+                  const SizedBox(height: 8),
+                  const Row(
+                    children: [
+                      Expanded(child: _PanelButton('Add pocket', icon: Symbols.add_rounded)),
+                      SizedBox(width: 12),
+                      Expanded(child: _PanelButton('Manage')),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Occasions', style: AppText.screenTitle.copyWith(color: c.text)),
+                  const SizedBox(height: 2),
+                  Text(
+                    open.isEmpty ? 'For a trip, a wedding gift and the like.' : 'Tap one to open it.',
+                    style: AppText.body.copyWith(color: c.text2),
+                  ),
+                  const SizedBox(height: 14),
+                  for (final o in open) ...[
                     _PanelRow(
                       emoji: o.emoji,
                       name: o.name,
@@ -343,13 +355,11 @@ class _SwitchPanel extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const _PanelButton('All occasions', chevron: true),
-                  const SizedBox(height: 16),
                   const Row(
                     children: [
-                      Expanded(child: _PanelButton('Add pocket', icon: Symbols.add_rounded)),
+                      Expanded(child: _PanelButton('New occasion', icon: Symbols.add_rounded)),
                       SizedBox(width: 12),
-                      Expanded(child: _PanelButton('Manage')),
+                      Expanded(child: _PanelButton('All occasions')),
                     ],
                   ),
                 ],
@@ -444,17 +454,21 @@ class _CategoryRow extends ConsumerWidget {
 
 /// An occasion's own page: what it cost, by category, day by day, and Add.
 class _OccasionPage extends ConsumerWidget {
-  const _OccasionPage({this.finished = false});
+  const _OccasionPage({this.finished = false, this.empty = false});
 
   final bool finished;
+
+  /// Just made: nothing spent yet.
+  final bool empty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final fmt = ref.watch(amountFormatProvider);
     final categories = ref.watch(categoriesByIdProvider);
+    final spending = empty ? const <(int, String, String, int)>[] : _coxSpending;
     final expenses = [
-      for (var i = 0; i < _coxSpending.length; i++)
+      for (var i = 0; i < spending.length; i++)
         Expense(
           id: 9000 + i,
           pocketId: 1,
@@ -467,7 +481,7 @@ class _OccasionPage extends ConsumerWidget {
         ),
     ];
     final byCategory = <String, int>{};
-    for (final s in _coxSpending) {
+    for (final s in spending) {
       byCategory[s.$2] = (byCategory[s.$2] ?? 0) + s.$4;
     }
     final ranked = byCategory.entries.toList()..sort((a, b) => b.value - a.value);
@@ -486,116 +500,115 @@ class _OccasionPage extends ConsumerWidget {
               trailing: RoundIconButton(icon: Symbols.edit_rounded, onTap: () {}),
             ),
             Expanded(
-              child: Stack(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 2, bottom: 24),
                 children: [
-                  Positioned.fill(
-                    child: ListView(
-                      padding: EdgeInsets.only(top: 2, bottom: finished ? 24 : FadeDock.listRoom(context)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                      decoration: BoxDecoration(color: c.accentFill, borderRadius: BorderRadius.circular(24)),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: c.onFill, borderRadius: BorderRadius.circular(20)),
+                            child: Text(_cox.emoji, style: emojiText(32)),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            finished ? 'Spent on this occasion' : 'Spent so far',
+                            style: boardText(15, 20, FontWeight.w700, color: c.onFillDim),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            fmt.format(total * 100),
+                            style: boardText(40, 48, FontWeight.w800, letterSpacing: -0.8, color: c.onFill),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            empty
+                                ? 'Open · started today'
+                                : '${finished ? 'Finished' : 'Open'} · ${_cox.when} · ${_cox.expenses}',
+                            style: boardText(13.5, 20, FontWeight.w600, color: c.onFillDim),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (empty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: MessageCard(
+                        icon: Symbols.receipt_long_rounded,
+                        title: 'Nothing here yet',
+                        message: 'Tap Add expense for the first one.',
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: BandCard(
+                        title: 'By category',
+                        trailingText: '${ranked.length} categories',
+                        child: Padding(
+                          padding: BandCard.listPadding,
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < ranked.length; i++)
+                                _CategoryRow(
+                                  name: ranked[i].key,
+                                  amount: ranked[i].value,
+                                  total: total,
+                                  max: ranked.first.value,
+                                  divider: i < ranked.length - 1,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (final g in groupByDay(expenses))
+                    DayCard(
+                      group: g,
+                      today: _today,
+                      format: fmt,
+                      categories: categories,
+                      onRow: (_, _, {required held}) {},
+                    ),
+                ],
+              ),
+            ),
+            // Docked like Edit and Delete on an expense: adding to it, and
+            // finishing it, are always in view.
+            DockedBar(
+              padding: DockedBar.twoButtonPadding,
+              child: finished
+                  ? PrimaryButton(
+                      label: 'Open again',
+                      icon: ms.Symbols.restart_alt_rounded,
+                      tone: ButtonTone.quiet,
+                      onPressed: () {},
+                    )
+                  : Row(
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                            decoration: BoxDecoration(color: c.accentFill, borderRadius: BorderRadius.circular(24)),
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 64,
-                                  height: 64,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: c.onFill, borderRadius: BorderRadius.circular(20)),
-                                  child: Text(_cox.emoji, style: emojiText(32)),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  finished ? 'Spent on this occasion' : 'Spent so far',
-                                  style: boardText(15, 20, FontWeight.w700, color: c.onFillDim),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  fmt.format(total * 100),
-                                  style: boardText(40, 48, FontWeight.w800, letterSpacing: -0.8, color: c.onFill),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${finished ? 'Finished' : 'Open'} · ${_cox.when} · ${_cox.expenses}',
-                                  style: boardText(13.5, 20, FontWeight.w600, color: c.onFillDim),
-                                ),
-                              ],
-                            ),
-                          ),
+                        Expanded(
+                          child: PrimaryButton(label: 'Add expense', icon: Symbols.add_rounded, onPressed: () {}),
                         ),
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: BandCard(
-                            title: 'By category',
-                            trailingText: '${ranked.length} categories',
-                            child: Padding(
-                              padding: BandCard.listPadding,
-                              child: Column(
-                                children: [
-                                  for (var i = 0; i < ranked.length; i++)
-                                    _CategoryRow(
-                                      name: ranked[i].key,
-                                      amount: ranked[i].value,
-                                      total: total,
-                                      max: ranked.first.value,
-                                      divider: i < ranked.length - 1,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        for (final g in groupByDay(expenses))
-                          DayCard(
-                            group: g,
-                            today: _today,
-                            format: fmt,
-                            categories: categories,
-                            onRow: (_, _, {required held}) {},
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                          child: CardClip(
-                            borderRadius: BorderRadius.circular(20),
-                            child: ColoredBox(
-                              color: c.surface,
-                              child: MockRow(
-                                leading: IconTile(
-                                  icon: finished ? ms.Symbols.restart_alt_rounded : ms.Symbols.flag_rounded,
-                                ),
-                                title: finished ? 'Open it again' : 'Finish this occasion',
-                                subtitle: MockSub(
-                                  finished ? 'To add something you forgot' : 'When the trip is over',
-                                ),
-                                trailing: const RowChevron(),
-                                divider: false,
-                              ),
-                            ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: PrimaryButton(
+                            label: 'Finish',
+                            icon: ms.Symbols.flag_rounded,
+                            tone: ButtonTone.quiet,
+                            onPressed: () {},
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  if (!finished)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: FadeDock(
-                        child: PrimaryButton(
-                          label: 'Add expense',
-                          icon: Symbols.add_rounded,
-                          iconSize: 22,
-                          glow: true,
-                          onPressed: () {},
-                        ),
-                      ),
-                    ),
-                ],
-              ),
             ),
           ],
         ),
@@ -866,6 +879,22 @@ void main() {
     return db;
   }
 
+  testWidgets('occasions: start one from the pocket button', (tester) async {
+    final db = await open(tester);
+    await pushMock(tester, const MockHome());
+    final rect = tester.getRect(find.byType(PocketButton));
+    await pushMock(tester, _SwitchPanel(buttonRect: rect, open: const []), opaque: false);
+    await saveBoard(tester, 'occasion_start');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
+  testWidgets('occasions: the new occasion, nothing spent yet', (tester) async {
+    final db = await open(tester);
+    await pushMock(tester, const _OccasionPage(empty: true));
+    await saveBoard(tester, 'occasion_new_page');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
   testWidgets('occasions: Home while occasions are open', (tester) async {
     final db = await open(tester);
     await pushMock(tester, const MockHome(top: [_OccasionsCard([_cox, _wedding])]));
@@ -883,14 +912,30 @@ void main() {
   }, skip: !mockShotsEnabled);
 
   testWidgets('occasions: the page of one occasion', (tester) async {
-    final db = await open(tester, height: 1450);
+    final db = await open(tester, height: 1370);
     await pushMock(tester, const _OccasionPage());
     await saveBoard(tester, 'occasion_page');
     await closeApp(tester, db);
   }, skip: !mockShotsEnabled);
 
+  testWidgets('occasions: Finish asks first', (tester) async {
+    final db = await open(tester, height: 1370);
+    await pushMock(tester, const _OccasionPage());
+    final context = tester.element(find.byType(_OccasionPage));
+    showAppDialog(
+      context,
+      title: "Finish Cox's Bazar?",
+      boldLine: 'It leaves Home and Add expense.',
+      quietLine: 'Its expenses stay. You can open it again any time.',
+      cancelLabel: 'Not yet',
+      actionLabel: 'Finish',
+    ).ignore();
+    await saveBoard(tester, 'occasion_finish_ask');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
   testWidgets('occasions: a finished occasion', (tester) async {
-    final db = await open(tester, height: 1350);
+    final db = await open(tester, height: 1370);
     await pushMock(tester, const _OccasionPage(finished: true));
     await saveBoard(tester, 'occasion_finished');
     await closeApp(tester, db);
