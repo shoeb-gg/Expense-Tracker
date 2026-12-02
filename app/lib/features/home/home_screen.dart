@@ -14,6 +14,7 @@ import '../../theme/symbols.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
 import '../expense/delete_expense.dart';
+import '../reminders/reminder_parts.dart';
 import 'hero_card.dart';
 import 'home_list.dart';
 import 'home_state.dart';
@@ -269,6 +270,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       expenses: expenses,
                                       onRow: _onRow,
                                       onSeePrevious: () => _step(-1),
+                                      // What needs doing now, on this
+                                      // month only.
+                                      top: month == thisMonth
+                                          ? [BillsToPayCard(pocketId: pocket.id)]
+                                          : const [],
                                     ),
                                   ),
                           ),

@@ -18,7 +18,9 @@ class PocketsRepo {
 
   $PocketsTable get _t => _db.pockets;
 
+  /// Real pockets only: an occasion is a row with a group (see `Pockets`).
   SimpleSelectStatement<$PocketsTable, Pocket> _ordered() => _db.select(_t)
+    ..where((p) => p.groupId.isNull())
     ..orderBy([
       (p) => OrderingTerm.asc(p.sortOrder),
       (p) => OrderingTerm.asc(p.id),
@@ -30,7 +32,12 @@ class PocketsRepo {
   /// Every pocket in the user's order, once.
   Future<List<Pocket>> all() => _ordered().get();
 
-  /// One pocket, or null.
+  /// Every place an expense can be in, pockets and occasions alike, by id
+  /// (to name the place of any expense).
+  Stream<Map<int, Pocket>> watchPlaces() =>
+      _db.select(_t).watch().map((rows) => {for (final p in rows) p.id: p});
+
+  /// One pocket (or occasion), or null.
   Future<Pocket?> get(int id) =>
       (_db.select(_t)..where((p) => p.id.equals(id))).getSingleOrNull();
 
@@ -115,6 +122,7 @@ class PocketsRepo {
       photoNames.addAll(withPhotos.map((x) => x.photoPath!));
       final n = await (_db.delete(e)..where((x) => x.pocketId.equals(id))).go();
       await (_db.delete(_db.categoryBudgets)..where((b) => b.pocketId.equals(id))).go();
+      await (_db.delete(_db.reminders)..where((r) => r.pocketId.equals(id))).go();
       await (_db.delete(_t)..where((p) => p.id.equals(id))).go();
       return n;
     });

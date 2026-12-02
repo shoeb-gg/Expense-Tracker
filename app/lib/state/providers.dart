@@ -135,6 +135,13 @@ final pocketsProvider = StreamProvider<List<Pocket>>(
   (ref) => ref.watch(pocketsRepoProvider).watchAll(),
 );
 
+/// Every place an expense can be in, by id: the pockets and the occasions
+/// (which are stored like pockets). Use it to name the place of an expense;
+/// [pocketsProvider] lists the real pockets only.
+final placesProvider = StreamProvider<Map<int, Pocket>>(
+  (ref) => ref.watch(pocketsRepoProvider).watchPlaces(),
+);
+
 /// The pocket in use: the one saved in settings, else the default pocket.
 /// Null only while the pockets are loading.
 final currentPocketProvider = Provider<Pocket?>((ref) {

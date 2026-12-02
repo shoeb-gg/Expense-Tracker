@@ -22,8 +22,9 @@ typedef ExpenseRowAction =
       required bool held,
     });
 
-/// The scrolling part of Home for one month: a card per day, then the
-/// "See September" button. [expenses] is null while loading.
+/// The scrolling part of Home for one month: [top] (what needs doing now:
+/// bills to pay, open occasions), a card per day, then the "See September"
+/// button. [expenses] is null while loading.
 class HomeMonthList extends ConsumerWidget {
   const HomeMonthList({
     super.key,
@@ -32,6 +33,7 @@ class HomeMonthList extends ConsumerWidget {
     required this.expenses,
     required this.onRow,
     required this.onSeePrevious,
+    this.top = const [],
   });
 
   final Pocket pocket;
@@ -39,6 +41,10 @@ class HomeMonthList extends ConsumerWidget {
   final List<Expense>? expenses;
   final ExpenseRowAction onRow;
   final VoidCallback onSeePrevious;
+
+  /// Cards above the day cards. Each takes no room when it has nothing to
+  /// show, and pads itself like a day card (16 px sides, 12 px above).
+  final List<Widget> top;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,6 +69,7 @@ class HomeMonthList extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          ...top,
           if (groups.isEmpty)
             EmptyMonthCard(
               title: span != null && first == null

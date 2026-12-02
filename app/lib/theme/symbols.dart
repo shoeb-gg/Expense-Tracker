@@ -21,6 +21,7 @@ abstract final class Symbols {
   static const IconData calculate_rounded = IconData(0xea5f, fontFamily: 'MaterialSymbolsRounded');
   static const IconData calendar_month_rounded = IconData(0xebcc, fontFamily: 'MaterialSymbolsRounded');
   static const IconData category_rounded = IconData(0xe72c, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData check_circle_rounded = IconData(0xf0be, fontFamily: 'MaterialSymbolsRounded');
   static const IconData check_rounded = IconData(0xe668, fontFamily: 'MaterialSymbolsRounded');
   static const IconData chevron_left_rounded = IconData(0xe5cb, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData chevron_right_rounded = IconData(0xe5cc, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
@@ -38,6 +39,7 @@ abstract final class Symbols {
   static const IconData error_rounded = IconData(0xf8b6, fontFamily: 'MaterialSymbolsRounded');
   static const IconData expand_less_rounded = IconData(0xe5ce, fontFamily: 'MaterialSymbolsRounded');
   static const IconData expand_more_rounded = IconData(0xe5cf, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData flag_rounded = IconData(0xf0c6, fontFamily: 'MaterialSymbolsRounded');
   static const IconData folder_rounded = IconData(0xe2c7, fontFamily: 'MaterialSymbolsRounded');
   static const IconData hide_image_rounded = IconData(0xf022, fontFamily: 'MaterialSymbolsRounded');
   static const IconData history_rounded = IconData(0xe8b3, fontFamily: 'MaterialSymbolsRounded');
@@ -45,13 +47,20 @@ abstract final class Symbols {
   static const IconData image_rounded = IconData(0xe3f4, fontFamily: 'MaterialSymbolsRounded');
   static const IconData info_rounded = IconData(0xe88e, fontFamily: 'MaterialSymbolsRounded');
   static const IconData keyboard_rounded = IconData(0xe312, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData local_activity_rounded = IconData(0xe553, fontFamily: 'MaterialSymbolsRounded');
   static const IconData lock_rounded = IconData(0xe899, fontFamily: 'MaterialSymbolsRounded');
   static const IconData logout_rounded = IconData(0xe9ba, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData north_east_rounded = IconData(0xf1e1, fontFamily: 'MaterialSymbolsRounded');
   static const IconData notes_rounded = IconData(0xe26c, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
+  static const IconData notifications_active_rounded = IconData(0xe7f7, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData notifications_rounded = IconData(0xe7f5, fontFamily: 'MaterialSymbolsRounded');
   static const IconData palette_rounded = IconData(0xe40a, fontFamily: 'MaterialSymbolsRounded');
   static const IconData photo_camera_rounded = IconData(0xe412, fontFamily: 'MaterialSymbolsRounded');
   static const IconData receipt_long_rounded = IconData(0xef6e, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
+  static const IconData restart_alt_rounded = IconData(0xf053, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData search_rounded = IconData(0xef7a, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData skip_next_rounded = IconData(0xe044, fontFamily: 'MaterialSymbolsRounded');
+  static const IconData stacks_rounded = IconData(0xf500, fontFamily: 'MaterialSymbolsRounded');
   static const IconData touch_app_rounded = IconData(0xe913, fontFamily: 'MaterialSymbolsRounded');
   static const IconData trending_down_rounded = IconData(0xe8e3, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);
   static const IconData trending_flat_rounded = IconData(0xe8e4, fontFamily: 'MaterialSymbolsRounded', matchTextDirection: true);

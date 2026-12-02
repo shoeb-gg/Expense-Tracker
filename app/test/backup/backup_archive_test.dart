@@ -15,6 +15,7 @@ import 'package:spill_the_bills/data/pockets_repo.dart';
 import 'package:spill_the_bills/data/settings_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/old_schema.dart';
 import '../support/test_db.dart';
 
 void main() {
@@ -131,6 +132,7 @@ void main() {
     // Turn the zip's database into a schema 2 one: no budgets table.
     final unpackedDir = Directory(p.join(temp.path, 'old'));
     final unpacked = await readBackup(zip, unpackedDir, appSchema: db.schemaVersion);
+    makeSchema3(unpacked.database.path);
     sqlite3.open(unpacked.database.path)
       ..execute('DROP TABLE category_budgets')
       ..execute('PRAGMA user_version = 2')
@@ -165,7 +167,7 @@ void main() {
 
     Future<String> error(File zip) async {
       try {
-        await readBackup(zip, Directory(p.join(temp.path, 'x')), appSchema: 3);
+        await readBackup(zip, Directory(p.join(temp.path, 'x')), appSchema: db.schemaVersion);
         return 'no error';
       } on BackupFormatException catch (e) {
         return e.message;
@@ -184,7 +186,7 @@ void main() {
     test('a newer app\'s backup', () async {
       final data = utf8.encode('SQLite format 3\u0000');
       expect(
-        await error(await zipOf({'manifest.json': manifest(schema: 4), 'data.sqlite': data})),
+        await error(await zipOf({'manifest.json': manifest(schema: db.schemaVersion + 1), 'data.sqlite': data})),
         'This backup was made by a newer version of the app. Update the app first.',
       );
       expect(
@@ -209,7 +211,7 @@ void main() {
       await input.close();
       files['photos/../../evil.jpg'] = [6, 6, 6];
       final zip = await zipOf(files);
-      final unpacked = await readBackup(zip, Directory(p.join(temp.path, 'y')), appSchema: 3);
+      final unpacked = await readBackup(zip, Directory(p.join(temp.path, 'y')), appSchema: db.schemaVersion);
       expect(unpacked.photos.map((f) => p.basename(f.path)), ['r_1_0001.jpg']);
       expect(File(p.join(temp.path, 'evil.jpg')).existsSync(), isFalse);
     });

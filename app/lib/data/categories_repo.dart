@@ -145,6 +145,10 @@ class CategoriesRepo {
             ..where((w) => w.categoryId.equals(id)))
           .go();
       await (_db.delete(_db.categoryBudgets)..where((b) => b.categoryId.equals(id))).go();
+      // Its bill reminders go to Miscellaneous too, like its expenses.
+      await (_db.update(_db.reminders)..where((r) => r.categoryId.equals(id))).write(
+        RemindersCompanion(categoryId: Value(misc.id)),
+      );
       await (_db.delete(_t)..where((c) => c.id.equals(id))).go();
       return moved;
     });

@@ -9,7 +9,9 @@ import 'package:path/path.dart' as p;
 import 'package:spill_the_bills/data/categories_repo.dart';
 import 'package:spill_the_bills/data/db.dart';
 import 'package:spill_the_bills/theme/tokens.dart';
+import 'package:sqlite3/sqlite3.dart';
 
+import '../support/old_schema.dart';
 import '../support/test_db.dart';
 
 /// OKLab distance x 100 between two colours (what the palette was checked
@@ -321,8 +323,12 @@ void main() {
       await makeSchema1(db);
       await (db.update(db.categories)..where((c) => c.name.equals('Gym')))
           .write(CategoriesCompanion(color: Value(CategoryColor.pink.argb)));
-      await db.customStatement('PRAGMA user_version = 1');
       await db.close();
+      makeSchema3(file.path);
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE category_budgets')
+        ..execute('PRAGMA user_version = 1')
+        ..dispose();
 
       db = AppDatabase.forTesting(NativeDatabase(file));
       addTearDown(db.close);
@@ -339,10 +345,14 @@ void main() {
           .customSelect('PRAGMA user_version')
           .map((r) => r.read<int>('user_version'))
           .getSingle();
-      // Schema 2's recolour ran, then schema 3 added the budgets table.
-      expect(version, 3);
-      expect(db.schemaVersion, 3);
+      // Schema 2's recolour ran, schema 3 added the budgets table, schema 4
+      // the reminders and the occasions.
+      expect(version, 4);
+      expect(db.schemaVersion, 4);
       expect(await db.select(db.categoryBudgets).get(), isEmpty);
+      expect(await db.select(db.reminders).get(), isEmpty);
+      expect(await db.select(db.occasionGroups).get(), isEmpty);
+      expect((await db.select(db.pockets).get()).single.groupId, isNull);
     });
 
     test('a fresh install is already schema 2 and is not recoloured', () async {

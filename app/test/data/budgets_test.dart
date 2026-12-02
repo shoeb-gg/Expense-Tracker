@@ -16,6 +16,7 @@ import 'package:spill_the_bills/state/budgets.dart';
 import 'package:spill_the_bills/state/providers.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/old_schema.dart';
 import '../support/test_db.dart';
 
 void main() {
@@ -103,10 +104,12 @@ void main() {
     final temp = Directory.systemTemp.createTempSync('stb_migrate_');
     addTearDown(() => temp.deleteSync(recursive: true));
     final file = File(p.join(temp.path, 'old.sqlite'));
-    // Build today's schema, then take the table away and mark it schema 2.
+    // Build today's schema, take it back to schema 3, then take the table
+    // away and mark it schema 2.
     final first = AppDatabase.forTesting(NativeDatabase(file));
     await first.customSelect('SELECT 1').get();
     await first.close();
+    makeSchema3(file.path);
     final raw = sqlite3.open(file.path)
       ..execute('DROP TABLE category_budgets')
       ..execute('PRAGMA user_version = 2');

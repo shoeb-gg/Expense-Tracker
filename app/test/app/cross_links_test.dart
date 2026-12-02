@@ -13,6 +13,7 @@ import 'package:spill_the_bills/features/reports/reports_screen.dart';
 import 'package:spill_the_bills/router.dart';
 
 import '../support/add_support.dart';
+import '../support/nav.dart';
 import '../support/shots.dart';
 
 String _location(WidgetTester tester) =>
@@ -91,7 +92,7 @@ void main() {
     final db = await sampleDatabase(tester);
     final health = await _categoryId(tester, db, 'Health');
     await pumpApp(tester, db: db);
-    await _tap(tester, find.text('Charts'));
+    await openInsights(tester, 'Charts');
     expect(_location(tester), Routes.charts);
     await _tap(tester, find.text('Health'));
     // The ring's Details and the selected row's: both open the same screen.

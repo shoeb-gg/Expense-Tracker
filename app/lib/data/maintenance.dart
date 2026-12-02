@@ -31,8 +31,10 @@ class DataMaintenance {
       await _db.delete(_db.expenses).go();
       await _db.delete(_db.learnedWords).go();
       await _db.delete(_db.categoryBudgets).go();
+      await _db.delete(_db.reminders).go();
       await _db.delete(_db.categories).go();
       await _db.delete(_db.pockets).go();
+      await _db.delete(_db.occasionGroups).go();
       return _db.seedDefaults();
     });
     await _photos.deleteAll();

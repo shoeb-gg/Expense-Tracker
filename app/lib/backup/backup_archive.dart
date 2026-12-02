@@ -272,11 +272,13 @@ Future<void> upgradeBackupDatabase(File database) async {
 
 /// The tables a restore copies, parents before children.
 const List<String> _tables = [
+  'occasion_groups',
   'pockets',
   'categories',
   'expenses',
   'learned_words',
   'category_budgets',
+  'reminders',
   'settings_entries',
 ];
 

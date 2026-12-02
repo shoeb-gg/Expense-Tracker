@@ -12,7 +12,21 @@ import '../theme/tokens.dart' show CategoryColor;
 
 part 'db.g.dart';
 
+/// A group of occasions: "Tour", "Gifts". The user makes them.
+@DataClassName('OccasionGroup')
+class OccasionGroups extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().clientDefault(DateTime.now)();
+}
+
 /// A separate book of expenses. There is always exactly one default pocket.
+///
+/// An occasion (a trip, a wedding gift) is stored here too: a row with a
+/// [groupId]. Its expenses point at it like a pocket's, so they stay out of
+/// every real pocket's totals. Real pockets have no group; `PocketsRepo`
+/// lists only those, `OccasionsRepo` the occasions.
 @DataClassName('Pocket')
 class Pockets extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -21,6 +35,12 @@ class Pockets extends Table {
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().clientDefault(DateTime.now)();
+
+  /// The occasion's group; null for a real pocket.
+  IntColumn get groupId => integer().nullable().references(OccasionGroups, #id)();
+
+  /// When the occasion was finished; null while it is open (and for pockets).
+  DateTimeColumn get finishedAt => dateTime().nullable()();
 }
 
 /// Expense categories, one list for the whole app (all pockets).
@@ -83,6 +103,38 @@ class CategoryBudgets extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {pocketId, categoryId};
+}
+
+/// A bill reminder: every day, week or month it becomes due on [nextDue] and
+/// stays due (reminding daily) until it is marked paid or skipped, which
+/// moves [nextDue] on to the next time.
+@DataClassName('Reminder')
+class Reminders extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The pocket the expense is saved in when the bill is paid.
+  IntColumn get pocketId => integer().references(Pockets, #id)();
+  IntColumn get categoryId => integer().references(Categories, #id)();
+  TextColumn get name => text()();
+
+  /// The usual amount in minor units (amount x 100), or null.
+  IntColumn get amount => integer().nullable()();
+
+  /// 0 daily, 1 weekly, 2 monthly (`ReminderRepeat.index`).
+  IntColumn get repeat => integer()();
+
+  /// Weekly: 1 (Monday) to 7 (Sunday).
+  IntColumn get weekday => integer().nullable()();
+
+  /// Monthly: 1 to 31. A shorter month uses its last day.
+  IntColumn get monthDay => integer().nullable()();
+
+  /// When the notification comes, in minutes after midnight (540 = 9:00).
+  IntColumn get minuteOfDay => integer().withDefault(const Constant(540))();
+
+  /// The day (see core/days.dart) it is next due. Due while today >= this.
+  IntColumn get nextDue => integer()();
+  DateTimeColumn get createdAt => dateTime().clientDefault(DateTime.now)();
 }
 
 /// App settings as key/value text (see state/settings.dart).
@@ -155,12 +207,14 @@ const ({String name, String emoji}) defaultPocket =
 
 @DriftDatabase(
   tables: [
+    OccasionGroups,
     Pockets,
     Categories,
     Expenses,
     LearnedWords,
     SettingsEntries,
     CategoryBudgets,
+    Reminders,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -175,9 +229,10 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   /// 1: first release. 2: every default category has its own colour.
-  /// 3: category budgets.
+  /// 3: category budgets. 4: bill reminders, and occasions (occasion groups,
+  /// and a group and a finish time on pockets).
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -188,6 +243,12 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) await recolourDefaultCategories();
           if (from < 3) await m.createTable(categoryBudgets);
+          if (from < 4) {
+            await m.createTable(occasionGroups);
+            await m.addColumn(pockets, pockets.groupId);
+            await m.addColumn(pockets, pockets.finishedAt);
+            await m.createTable(reminders);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

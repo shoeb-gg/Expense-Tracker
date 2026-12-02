@@ -15,14 +15,18 @@ import '../../data/db.dart';
 import '../../data/photo_store.dart';
 import '../../router.dart';
 import '../../state/budgets.dart';
+import '../../state/occasions.dart';
 import '../../state/pocket_line.dart';
 import '../../state/providers.dart';
+import '../../state/reminders.dart';
 import '../../theme/symbols.dart';
 import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
 import '../expense/photo_screen.dart';
 import '../expense/receipt.dart';
+import '../reminders/reminder_logic.dart';
+import '../reminders/reminder_parts.dart';
 import 'add_events.dart';
 import 'add_logic.dart';
 import 'budget_alert.dart';
@@ -32,17 +36,22 @@ import 'photo_picker.dart';
 import 'pocket_parts.dart';
 import 'quick_area.dart';
 
-/// Add expense (`/add?day=`) and Edit expense (`/expense/:id/edit`, with
-/// [expenseId]). [day] preselects the date (Calendar's "Add expense on").
+/// Add expense (`/add?day=&reminder=&pocket=`) and Edit expense
+/// (`/expense/:id/edit`, with [expenseId]). [day] preselects the date
+/// (Calendar's "Add expense on"). [pocketId] preselects where it is saved (an
+/// occasion's own Add button). [reminderId] opens it filled in from that bill
+/// reminder (category, usual amount, pocket); saving marks the bill paid.
 ///
 /// Add opens with nothing chosen: tap a category to get the keypad, or type
 /// in the bar at the bottom ("coffee 120"). Edit opens on the keypad,
 /// prefilled.
 class AddScreen extends ConsumerStatefulWidget {
-  const AddScreen({super.key, this.day, this.expenseId});
+  const AddScreen({super.key, this.day, this.expenseId, this.reminderId, this.pocketId});
 
   final int? day;
   final int? expenseId;
+  final int? reminderId;
+  final int? pocketId;
 
   @override
   ConsumerState<AddScreen> createState() => _AddScreenState();
@@ -72,6 +81,12 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
 
   /// Pocket chosen with the pill (null: the pocket the user is in).
   int? _pocketId;
+
+  /// The bill reminder this expense pays (see `AddScreen.reminderId`), and
+  /// what it filled in: leaving the screen untouched asks nothing.
+  Reminder? _reminder;
+  String _filledExpr = '';
+  String _filledNote = '';
 
   /// The expense being edited.
   Expense? _original;
@@ -110,10 +125,37 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     _noteFocus.addListener(_onNoteFocus);
     _note.addListener(_onNoteChanged);
     _day = widget.day ?? ref.read(todayProvider);
+    _pocketId = widget.pocketId;
     if (_isEdit) {
       _loading = true;
       unawaited(_load());
+    } else if (widget.reminderId != null) {
+      _loading = true;
+      unawaited(_loadReminder(widget.reminderId!));
     }
+  }
+
+  /// Fills the screen in from a bill reminder: its category, usual amount
+  /// and pocket, and its name as the title when that says more than the
+  /// category does. A reminder that is gone leaves a plain Add expense.
+  Future<void> _loadReminder(int id) async {
+    final reminder = await ref.read(remindersRepoProvider).get(id);
+    final categories = await ref.read(categoriesRepoProvider).all();
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (reminder == null) return;
+      final category = categories.where((c) => c.id == reminder.categoryId).firstOrNull;
+      _reminder = reminder;
+      _picked = reminder.categoryId;
+      _pocketId = reminder.pocketId;
+      _expr = usualAmountKeys(reminder);
+      if (category != null && reminder.name.trim().toLowerCase() != category.name.trim().toLowerCase()) {
+        _note.text = reminder.name;
+      }
+      _filledExpr = _expr;
+      _filledNote = _note.text;
+    });
   }
 
   Future<void> _load() async {
@@ -173,6 +215,16 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
   /// Whether leaving now would lose something the user entered or changed.
   bool get _dirty {
     if (_isEdit && _original == null) return false;
+    final reminder = _reminder;
+    if (reminder != null &&
+        _expr == _filledExpr &&
+        _note.text == _filledNote &&
+        _picked == reminder.categoryId &&
+        _photo == null &&
+        _typed.text.trim().isEmpty) {
+      // Only what the reminder filled in: nothing of the user's to lose.
+      return false;
+    }
     return hasUnsavedInput(
       original: _original,
       expr: _expr,
@@ -211,6 +263,8 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     final fourKeys = ref.watch(settingsProvider.select((s) => s.calcKeys)) == CalcKeys.allFour;
     final pockets = ref.watch(pocketsProvider).value ?? const <Pocket>[];
     final currentPocket = ref.watch(currentPocketProvider);
+    final places = ref.watch(placesProvider).value ?? const <int, Pocket>{};
+    final openOccasions = ref.watch(openOccasionsProvider);
 
     final keypadCategory = _picked == null ? null : byId[_picked];
     final keypadMode = keypadCategory != null;
@@ -231,12 +285,16 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     final hint = keypadMode || quickCategory == null ? null : quick.hint(quickCategory.name);
     final dateLabel = shortDayLabel(_day, today);
 
+    // Where the expense goes: a pocket, or an occasion. The pill names it
+    // once there is a choice (two pockets, or an occasion to save in).
     final targetId = _pocketId ?? currentPocket?.id;
-    Pocket? target;
-    for (final p in pockets) {
-      if (p.id == targetId) target = p;
-    }
-    final pill = pocketWhenSeveral(pockets, target);
+    final target = places[targetId];
+    final occasionChoices = [
+      ...openOccasions,
+      // An expense in a finished occasion still names it.
+      if (target != null && target.groupId != null && !openOccasions.any((o) => o.id == target.id)) target,
+    ];
+    final pill = pockets.length >= 2 || occasionChoices.isNotEmpty ? target : null;
     // Rings show the pocket this expense goes into, in the month of its date.
     final budgets = targetId == null
         ? const <int, BudgetUse>{}
@@ -419,11 +477,11 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
                           : PocketPill(
                               pocket: pill,
                               semanticLabel: _isEdit
-                                  ? 'This expense is in the pocket ${pill.name}. '
-                                        'Tap to move it to another pocket'
-                                  : 'This expense will be saved in the pocket ${pill.name}. '
-                                        'Tap to choose another pocket',
-                              onTap: () => unawaited(_choosePocket(pockets, pill.id)),
+                                  ? 'This expense is in the ${placeWord(pill)} ${pill.name}. '
+                                        'Tap to move it'
+                                  : 'This expense will be saved in the ${placeWord(pill)} ${pill.name}. '
+                                        'Tap to choose another place',
+                              onTap: () => unawaited(_choosePocket(pockets, occasionChoices, pill.id)),
                             ),
                     ),
                     Expanded(child: buildContent(reserveFor(collapse))),
@@ -536,9 +594,15 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     if (day != null && mounted) setState(() => _day = day);
   }
 
-  Future<void> _choosePocket(List<Pocket> pockets, int current) async {
+  Future<void> _choosePocket(List<Pocket> pockets, List<Pocket> occasions, int current) async {
     FocusScope.of(context).unfocus();
-    final id = await showPocketSheet(context, pockets: pockets, current: current, move: _isEdit);
+    final id = await showPocketSheet(
+      context,
+      pockets: pockets,
+      occasions: occasions,
+      current: current,
+      move: _isEdit,
+    );
     if (id != null && mounted) setState(() => _pocketId = id);
   }
 
@@ -668,14 +732,9 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     final words = ref.read(learnedWordsRepoProvider);
     final photos = ref.read(photoStoreProvider);
     final events = ref.read(lastSavedExpenseProvider.notifier);
-    final pockets = ref.read(pocketsProvider).value ?? const <Pocket>[];
+    final places = ref.read(placesProvider).value ?? const <int, Pocket>{};
     final currentPocketId = ref.read(currentPocketIdProvider);
-    String pocketName(int id) {
-      for (final p in pockets) {
-        if (p.id == id) return p.name;
-      }
-      return '';
-    }
+    String pocketName(int id) => places[id]?.name ?? '';
 
     // Budget toasts: the category's spending in the expense's month, right
     // before and right after the save.
@@ -766,10 +825,25 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
         _saved = true;
         events.saved((id: id, pocketId: pocketId, day: _day));
         final alert = await alertAfter(pocketId, before);
+        // The bill is paid: its reminder moves on to the next time.
+        final reminder = _reminder;
+        int? nextDue;
+        if (reminder != null) {
+          final actions = ref.read(reminderActionsProvider);
+          await actions.markDone(reminder.id);
+          nextDue = (await ref.read(remindersRepoProvider).get(reminder.id))?.nextDue;
+        }
         if (!mounted) return;
         final elsewhere = pocketId != currentPocketId;
         if (alert != null) {
           showAlert(alert, inPocket: elsewhere ? pocketName(pocketId) : null);
+        } else if (reminder != null) {
+          showToast(
+            context,
+            '${reminder.name} paid',
+            detail: nextDue == null ? null : 'Next reminder: ${nextLabel(nextDue, today)}',
+            leading: const ToastCheck(),
+          );
         } else if (elsewhere) {
           showToast(context, 'Saved in ${pocketName(pocketId)}');
         }

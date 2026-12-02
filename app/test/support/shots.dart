@@ -32,8 +32,10 @@ import 'package:spill_the_bills/app.dart';
 import 'package:spill_the_bills/core/days.dart';
 import 'package:spill_the_bills/data/db.dart';
 import 'package:spill_the_bills/data/photo_store.dart';
+import 'package:spill_the_bills/reminders/reminder_notifications.dart';
 import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/providers.dart';
+import 'package:spill_the_bills/state/reminders.dart';
 
 import 'sample_data.dart';
 import 'test_db.dart';
@@ -91,12 +93,14 @@ Future<AppDatabase> sampleDatabase(WidgetTester tester) async {
 
 /// Pumps the whole app (router, theme, providers) on [location] at
 /// 360 x 780 px, DPR 2, with today pinned to 18 Oct 2026 10:18.
-/// [settings] are the stored settings; [overrides] are added last.
+/// [settings] are the stored settings; [notifications] stands in for the
+/// phone's notifications; [overrides] are added last.
 Future<void> pumpApp(
   WidgetTester tester, {
   required AppDatabase db,
   String location = Routes.home,
   AppSettings settings = const AppSettings(),
+  ReminderNotifications notifications = const NoReminderNotifications(),
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(720, 1560);
@@ -121,6 +125,8 @@ Future<void> pumpApp(
           routerProvider.overrideWithValue(
             buildRouter(initialLocation: location),
           ),
+          // No phone notifications in tests, unless one hands in a fake.
+          reminderNotificationsProvider.overrideWithValue(notifications),
           documentsDirProvider.overrideWithValue(() async => temp),
           cacheDirProvider.overrideWithValue(
             () async => Directory(p.join(temp.path, 'cache'))..createSync(),

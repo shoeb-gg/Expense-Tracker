@@ -20,6 +20,9 @@ String pocketLabel(Pocket? pocket) {
 String shortPocketName(String name) =>
     name.characters.length > 16 ? '${name.characters.take(15)}…' : name;
 
+/// "occasion" for an occasion, "pocket" for a pocket (spoken labels).
+String placeWord(Pocket place) => place.groupId == null ? 'pocket' : 'occasion';
+
 /// [pocket] when the user has two or more [pockets], else null. This is the
 /// one rule for naming a pocket on screen (the pocket pill of Add and Edit
 /// expense, and the pocket line under the title of Calendar, Charts and

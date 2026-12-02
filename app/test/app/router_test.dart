@@ -21,11 +21,14 @@ import 'package:spill_the_bills/features/expense/photo_screen.dart';
 import 'package:spill_the_bills/features/home/home_screen.dart';
 import 'package:spill_the_bills/features/pockets/pocket_form_screen.dart';
 import 'package:spill_the_bills/features/pockets/pockets_screen.dart';
+import 'package:spill_the_bills/features/reminders/reminder_form_screen.dart';
+import 'package:spill_the_bills/features/reminders/reminders_screen.dart';
 import 'package:spill_the_bills/features/reports/reports_screen.dart';
 import 'package:spill_the_bills/features/settings/settings_screen.dart';
 import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/widgets/kit.dart';
 
+import '../support/nav.dart';
 import '../support/shots.dart' show closeApp, pumpApp;
 import '../support/test_db.dart';
 
@@ -76,6 +79,10 @@ void main() {
     await open<ImportScreen>(Routes.importStart);
     await open<ImportColumnsScreen>(Routes.importColumns);
     await open<ImportReviewScreen>(Routes.importReview);
+    expect((await open<ReminderFormScreen>(Routes.newReminder)).reminderId, isNull);
+    expect((await open<ReminderFormScreen>(Routes.editReminder(7))).reminderId, 7);
+    final paying = await open<AddScreen>(Routes.add(reminder: 7, pocket: 2));
+    expect((paying.reminderId, paying.pocketId), (7, 2));
     expect(find.byType(HomeScreen), findsOneWidget);
 
     await closeApp(tester, db);
@@ -85,15 +92,19 @@ void main() {
       (tester) async {
     final db = openTestDatabase();
     await pumpApp(tester, db: db);
-    await tester.tap(find.text('Charts'));
-    await tester.pumpAndSettle();
+    AppNavBar bar() => tester.widget<AppNavBar>(find.byType(AppNavBar));
+    await openInsights(tester, 'Charts');
     expect(find.byType(ChartsScreen), findsOneWidget);
-    await tester.tap(find.text('Reports'));
-    await tester.pumpAndSettle();
+    expect(bar().currentIndex, 1);
+    await openInsights(tester, 'Reports');
     expect(find.byType(ReportsScreen), findsOneWidget);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    expect(bar().currentIndex, 1, reason: 'Reports is behind Insights too');
+    await tapTab(tester, 'Reminders');
+    expect(find.byType(RemindersScreen), findsOneWidget);
+    expect(bar().currentIndex, 2);
+    await tapTab(tester, 'Settings');
     expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(bar().currentIndex, 3);
 
     await tester.tap(find.bySemanticsLabel('Add expense'));
     await tester.pumpAndSettle();
@@ -147,13 +158,6 @@ class _AppExits {
   int count = 0;
 }
 
-/// A tab label in the bottom bar (the plus button covers the bar's centre,
-/// so the bar itself is never "hit-testable" at its middle).
-Finder _barTab(String label) => find.descendant(
-  of: find.byType(AppNavBar),
-  matching: find.text(label),
-);
-
 Future<void> back(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
@@ -161,9 +165,11 @@ Future<void> back(WidgetTester tester) async {
 
 void backTests() {
   group('system Back on the tabs', () {
+    // Charts and Reports are behind the Insights tab's menu.
     const tabs = {
       'Charts': ChartsScreen,
       'Reports': ReportsScreen,
+      'Reminders': RemindersScreen,
       'Settings': SettingsScreen,
     };
     for (final MapEntry(key: label, value: type) in tabs.entries) {
@@ -173,8 +179,11 @@ void backTests() {
         final db = openTestDatabase();
         await pumpApp(tester, db: db);
         final exits = _AppExits(tester);
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
+        if (label == 'Charts' || label == 'Reports') {
+          await openInsights(tester, label);
+        } else {
+          await tapTab(tester, label);
+        }
         expect(find.byType(type), findsOneWidget);
 
         await back(tester);
@@ -219,11 +228,11 @@ void backTests() {
       ]) {
         unawaited(router.push<Object?>(path));
         await tester.pumpAndSettle();
-        expect(_barTab('Charts').hitTestable(), findsNothing, reason: path);
+        expect(barTab('Insights').hitTestable(), findsNothing, reason: path);
 
         await back(tester);
         expect(find.byType(SettingsScreen), findsOneWidget, reason: path);
-        expect(_barTab('Charts').hitTestable(), findsOneWidget, reason: path);
+        expect(barTab('Insights').hitTestable(), findsOneWidget, reason: path);
         expect(exits.count, 0, reason: path);
       }
 

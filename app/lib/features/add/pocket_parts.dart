@@ -85,19 +85,36 @@ class PocketPill extends StatelessWidget {
 /// "Save in another pocket" (Add expense, [move] false) or "Move to another
 /// pocket" (Edit expense, [move] true). Returns the picked pocket id, or
 /// null when dismissed.
+///
+/// With [occasions] (the open ones, and the expense's own if it is in a
+/// finished one) the sheet is "Save in" / "Move to" and lists them under the
+/// pockets, each part with its own small heading.
 Future<int?> showPocketSheet(
   BuildContext context, {
   required List<Pocket> pockets,
   required int? current,
   required bool move,
+  List<Pocket> occasions = const [],
 }) {
+  final both = occasions.isNotEmpty;
   return showAppSheet<int>(
     context,
     builder: (ctx) {
       final maxHeight = MediaQuery.sizeOf(ctx).height * 0.55;
+      Widget heading(String text) => Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(text, style: AppText.overline.copyWith(color: ctx.colors.text3)),
+        ),
+      );
       return AppSheet(
-        title: move ? 'Move to another pocket' : 'Save in another pocket',
-        message: move
+        title: both
+            ? (move ? 'Move to' : 'Save in')
+            : (move ? 'Move to another pocket' : 'Save in another pocket'),
+        message: both
+            ? 'Tap where this expense should go.'
+            : move
             ? 'Tap the pocket this expense should go to.'
             : 'Tap the pocket this expense should go in.',
         children: [
@@ -109,6 +126,7 @@ Future<int?> showPocketSheet(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (both) heading('Pockets'),
                     for (var i = 0; i < pockets.length; i++) ...[
                       if (i > 0) const SizedBox(height: 8),
                       PocketOptionRow(
@@ -116,6 +134,19 @@ Future<int?> showPocketSheet(
                         selected: pockets[i].id == current,
                         note: move ? 'Now in this pocket' : 'It will be saved here',
                         onTap: () => Navigator.of(ctx).pop(pockets[i].id),
+                      ),
+                    ],
+                    if (both) ...[
+                      const SizedBox(height: 16),
+                      heading('Occasions'),
+                    ],
+                    for (var i = 0; i < occasions.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      PocketOptionRow(
+                        pocket: occasions[i],
+                        selected: occasions[i].id == current,
+                        note: move ? 'Now in this occasion' : 'It will be saved here',
+                        onTap: () => Navigator.of(ctx).pop(occasions[i].id),
                       ),
                     ],
                   ],

@@ -2,8 +2,10 @@
 /// already points at the screen widget in its own file under lib/features/.
 ///
 /// Navigation rules:
-/// * Tabs (`/`, `/charts`, `/reports`, `/settings`) live in the shell with
-///   the bottom bar. Switch tabs with `context.go(Routes.charts)`.
+/// * Tabs (`/`, `/charts`, `/reports`, `/reminders`, `/settings`) live in
+///   the shell with the bottom bar. Switch tabs with
+///   `context.go(Routes.charts)`. Charts and Reports share the bar's
+///   Insights tab (see `AppShell`).
 /// * Every other route opens ABOVE the shell (no bottom bar). Open them
 ///   with `context.push(...)` so Back (and the system back gesture) returns
 ///   to where the user was. Close with `context.pop()` (optionally with a
@@ -30,8 +32,11 @@ import 'features/expense/photo_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/pockets/pocket_form_screen.dart';
 import 'features/pockets/pockets_screen.dart';
+import 'features/reminders/reminder_form_screen.dart';
+import 'features/reminders/reminders_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'state/reminders.dart';
 import 'widgets/app_shell.dart';
 
 /// Paths, and builders for paths with parameters.
@@ -40,10 +45,23 @@ abstract final class Routes {
   static const String home = '/';
   static const String charts = '/charts';
   static const String reports = '/reports';
+  static const String reminders = '/reminders';
   static const String settings = '/settings';
 
-  /// Add expense, optionally on a given day (Calendar's "Add expense on").
-  static String add({int? day}) => day == null ? '/add' : '/add?day=$day';
+  /// Add expense. [day]: on that day (Calendar's "Add expense on").
+  /// [reminder]: filled in from that bill reminder, which saving marks paid.
+  /// [pocket]: saved in that pocket or occasion instead of the pocket in use.
+  static String add({int? day, int? reminder, int? pocket}) {
+    final q = [
+      if (day != null) 'day=$day',
+      if (reminder != null) 'reminder=$reminder',
+      if (pocket != null) 'pocket=$pocket',
+    ];
+    return q.isEmpty ? '/add' : '/add?${q.join('&')}';
+  }
+
+  static const String newReminder = '/reminders/new';
+  static String editReminder(int id) => '/reminders/$id';
 
   /// Expense details.
   static String expense(int id) => '/expense/$id';
@@ -103,9 +121,13 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
     initialLocation: initialLocation,
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(
-          navigationShell: shell,
-          onAdd: () => context.push(Routes.add()),
+        // The branches are in the order of `ShellBranch`.
+        builder: (context, state, shell) => Consumer(
+          builder: (context, ref, _) => AppShell(
+            navigationShell: shell,
+            billsDue: ref.watch(dueRemindersProvider).isNotEmpty,
+            onAdd: () => context.push(Routes.add()),
+          ),
         ),
         branches: [
           StatefulShellBranch(
@@ -135,6 +157,14 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: Routes.reminders,
+                builder: (_, _) => const RemindersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: Routes.settings,
                 builder: (_, _) => const SettingsScreen(),
               ),
@@ -143,7 +173,16 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
         ],
       ),
       // Above the shell. Specific paths come before parameter paths.
-      top('/add', (_, s) => AddScreen(day: _query(s, 'day'))),
+      top(
+        '/add',
+        (_, s) => AddScreen(
+          day: _query(s, 'day'),
+          reminderId: _query(s, 'reminder'),
+          pocketId: _query(s, 'pocket'),
+        ),
+      ),
+      top(Routes.newReminder, (_, _) => const ReminderFormScreen()),
+      top('/reminders/:id', (_, s) => ReminderFormScreen(reminderId: _id(s))),
       top('/expense/:id/edit', (_, s) => AddScreen(expenseId: _id(s))),
       top('/expense/:id/photo', (_, s) => PhotoScreen(expenseId: _id(s))),
       top('/expense/:id', (_, s) => ExpenseDetailsScreen(expenseId: _id(s))),

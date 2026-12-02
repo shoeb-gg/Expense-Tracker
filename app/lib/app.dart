@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'reminders/reminder_notifications.dart';
 import 'router.dart';
 import 'state/backup.dart';
 import 'state/providers.dart';
+import 'state/reminders.dart';
 import 'theme/app_theme.dart';
 
 /// The Flutter [ThemeMode] of a stored [AppThemeMode]. System follows the
@@ -37,10 +39,40 @@ class SpillTheBillsApp extends ConsumerStatefulWidget {
 }
 
 class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
-  /// Runs the daily backup when the app comes back to the screen.
+  /// Runs the daily backup when the app comes back to the screen, and
+  /// brings the bill notifications up to date (a new day changes them).
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onResume: () => unawaited(ref.read(backupProvider.notifier).maybeAutoBackup()),
+    onResume: () {
+      unawaited(ref.read(backupProvider.notifier).maybeAutoBackup());
+      unawaited(ref.read(reminderActionsProvider).syncNotifications());
+    },
   );
+  StreamSubscription<ReminderTap>? _reminderTaps;
+
+  /// Schedules the bill notifications, and acts on a tap on one: the one
+  /// that opened the app, and every one while it runs.
+  Future<void> _startReminders() async {
+    final notifications = ref.read(reminderNotificationsProvider);
+    _reminderTaps = notifications.taps.listen(_onReminderTap);
+    await ref.read(reminderActionsProvider).syncNotifications();
+    final tap = await notifications.launchTap();
+    if (tap != null && mounted) _onReminderTap(tap);
+  }
+
+  /// A notification was tapped: the Reminders tab, then what its button
+  /// asked for ("Paid" opens Add expense filled in; "Skip this time" skips).
+  void _onReminderTap(ReminderTap tap) {
+    final router = ref.read(routerProvider);
+    router.go(Routes.reminders);
+    switch (tap.action) {
+      case ReminderTapAction.paid:
+        unawaited(router.push(Routes.add(reminder: tap.reminderId)));
+      case ReminderTapAction.skip:
+        unawaited(ref.read(reminderActionsProvider).markDone(tap.reminderId));
+      case ReminderTapAction.open:
+        break;
+    }
+  }
 
   @override
   void initState() {
@@ -53,13 +85,15 @@ class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
     // The daily backup, once the first screen is up (it does nothing unless
     // the user signed in to Google Drive backup).
     _lifecycle;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(ref.read(backupProvider.notifier).maybeAutoBackup()),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref.read(backupProvider.notifier).maybeAutoBackup());
+      unawaited(_startReminders());
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_reminderTaps?.cancel());
     _lifecycle.dispose();
     super.dispose();
   }
@@ -73,6 +107,11 @@ class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
     final router = ref.watch(routerProvider);
     ref.listen(settingsProvider.select((s) => s.themeMode), (_, next) {
       unawaited(ref.read(nightModeProvider).apply(next));
+    });
+    // Reminders changed from anywhere (a restore, a deleted pocket or
+    // category): the phone's notifications follow.
+    ref.listen(remindersProvider, (_, _) {
+      unawaited(ref.read(reminderActionsProvider).syncNotifications());
     });
     return MaterialApp.router(
       title: 'Spill the Bills',

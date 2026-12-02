@@ -392,6 +392,7 @@ class ListRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleWidget,
     this.leading,
     this.trailing,
     this.trailingText,
@@ -409,6 +410,10 @@ class ListRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// Replaces [subtitle] where part of the line takes a colour ("3 days
+  /// late" on a bill); a one-line widget in the [AppText.sub] size.
+  final Widget? subtitleWidget;
   final Widget? leading;
   final Widget? trailing;
   final String? trailingText;
@@ -436,7 +441,7 @@ class ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final h = height ?? (subtitle != null || leading != null ? 68.0 : 56.0);
+    final h = height ?? (subtitle != null || subtitleWidget != null || leading != null ? 68.0 : 56.0);
     final texts = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +455,10 @@ class ListRow extends StatelessWidget {
           style: (titleStyle ?? AppText.rowTitle)
               .copyWith(color: titleColor ?? c.text),
         ),
-        if (subtitle != null) ...[
+        if (subtitleWidget != null) ...[
+          const SizedBox(height: 2),
+          subtitleWidget!,
+        ] else if (subtitle != null) ...[
           const SizedBox(height: 2),
           Text(
             // A wrapped subtitle never leaves one word alone on its last line.
