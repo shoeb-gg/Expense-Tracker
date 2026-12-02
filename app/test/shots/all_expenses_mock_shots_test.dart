@@ -40,10 +40,7 @@ const List<_Spending> _cox = [
   (2, 'Transportation', 'Bus tickets', 3000),
   (2, 'Miscellaneous', 'Hotel, 2 nights', 5400),
 ];
-const List<_Spending> _wedding = [
-  (6, 'Gifts', 'Flowers and card', 1500),
-  (8, 'Gifts', 'Wedding gift', 3500),
-];
+const List<_Spending> _wedding = [(6, 'Gifts', 'Flowers and card', 1500), (8, 'Gifts', 'Wedding gift', 3500)];
 
 /// A round month arrow on the accent card (Calendar's own).
 class _Arrow extends StatelessWidget {
@@ -101,7 +98,11 @@ class _PlaceRow extends StatelessWidget {
                 child: Container(
                   height: 76,
                   margin: const EdgeInsets.only(right: 16),
-                  decoration: divider ? BoxDecoration(border: Border(bottom: BorderSide(color: c.line))) : null,
+                  decoration: divider
+                      ? BoxDecoration(
+                          border: Border(bottom: BorderSide(color: c.line)),
+                        )
+                      : null,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -116,7 +117,10 @@ class _PlaceRow extends StatelessWidget {
                               TextSpan(
                                 children: [
                                   TextSpan(text: name),
-                                  TextSpan(text: '  $kind', style: AppText.sub.copyWith(color: c.text3)),
+                                  TextSpan(
+                                    text: '  $kind',
+                                    style: AppText.sub.copyWith(color: c.text3),
+                                  ),
                                 ],
                               ),
                               maxLines: 1,
@@ -133,7 +137,9 @@ class _PlaceRow extends StatelessWidget {
                         height: 16,
                         child: Row(
                           children: [
-                            Expanded(child: ShareBar(fraction: amount / max, color: c.accent)),
+                            Expanded(
+                              child: ShareBar(fraction: amount / max, color: c.accent),
+                            ),
                             const SizedBox(width: 8),
                             ConstrainedBox(
                               constraints: const BoxConstraints(minWidth: 44),
@@ -162,9 +168,12 @@ class _PlaceRow extends StatelessWidget {
 
 /// All expenses: the month's total over every pocket and occasion, where it
 /// went, and every expense day by day, each one tagged when it belongs to an
-/// occasion.
+/// occasion. [past] shows an earlier month (September, before the occasions),
+/// with the "This month" pill that brings you back in one tap.
 class _AllExpenses extends ConsumerWidget {
-  const _AllExpenses();
+  const _AllExpenses({this.past = false});
+
+  final bool past;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -173,9 +182,14 @@ class _AllExpenses extends ConsumerWidget {
     final pocket = ref.watch(currentPocketProvider);
     final byId = ref.watch(categoriesByIdProvider);
     if (pocket == null || byId.isEmpty) return const SizedBox.shrink();
-    final personal = ref
+    final personal =
+        ref
             .watch(
-              expensesInRangeProvider((pocketId: pocket.id, from: monthStart(2026, 10), to: monthEnd(2026, 10))),
+              expensesInRangeProvider((
+                pocketId: pocket.id,
+                from: monthStart(2026, past ? 9 : 10),
+                to: monthEnd(2026, past ? 9 : 10),
+              )),
             )
             .value ??
         const <Expense>[];
@@ -204,8 +218,10 @@ class _AllExpenses extends ConsumerWidget {
       }
     }
 
-    add(_cox, _coxEmoji, "Cox's Bazar", 100000);
-    add(_wedding, _weddingEmoji, "Niece's wedding", 200000);
+    if (!past) {
+      add(_cox, _coxEmoji, "Cox's Bazar", 100000);
+      add(_wedding, _weddingEmoji, "Niece's wedding", 200000);
+    }
     final all = [...personal, ...extra];
     final total = totalOf(all);
     final coxTotal = _cox.fold<int>(0, (s, e) => s + e.$4) * 100;
@@ -219,94 +235,114 @@ class _AllExpenses extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const PageHeader(title: 'All expenses'),
+            // "This month" sits at the right of the header, where Charts has
+            // it: one tap back from any month, and clear of the month card.
+            PageHeader(
+              title: 'All expenses',
+              actions: [
+                NowPill(
+                  visible: past,
+                  label: 'This month',
+                  semanticLabel: 'Back to this month',
+                  onTap: () {},
+                ),
+              ],
+            ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
+              child: Stack(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
-                      decoration: BoxDecoration(color: c.accentFill, borderRadius: BorderRadius.circular(24)),
-                      child: Row(
-                        children: [
-                          const _Arrow(Symbols.chevron_left_rounded),
-                          Expanded(
-                            child: Column(
+                  Positioned.fill(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+                            decoration: BoxDecoration(color: c.accentFill, borderRadius: BorderRadius.circular(24)),
+                            child: Row(
                               children: [
-                                Text(
-                                  'October 2026',
-                                  style: boardText(15, 20, FontWeight.w700, color: c.onFillDim),
+                                const _Arrow(Symbols.chevron_left_rounded),
+                                Expanded(
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        past ? 'September 2026' : 'October 2026',
+                                        style: boardText(15, 20, FontWeight.w700, color: c.onFillDim),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        fmt.format(total),
+                                        style: boardText(36, 44, FontWeight.w800, letterSpacing: -0.8, color: c.onFill),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${all.length} expenses, everything counted',
+                                        style: boardText(13.5, 20, FontWeight.w600, color: c.onFillDim),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  fmt.format(total),
-                                  style: boardText(36, 44, FontWeight.w800, letterSpacing: -0.8, color: c.onFill),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${all.length} expenses, everything counted',
-                                  style: boardText(13.5, 20, FontWeight.w600, color: c.onFillDim),
-                                ),
+                                const _Arrow(Symbols.chevron_right_rounded),
                               ],
                             ),
                           ),
-                          const _Arrow(Symbols.chevron_right_rounded),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: BandCard(
-                      title: 'Where it went',
-                      trailingText: '1 pocket, 2 occasions',
-                      child: Padding(
-                        padding: BandCard.listPadding,
-                        child: Column(
-                          children: [
-                            _PlaceRow(
-                              emoji: pocket.emoji,
-                              name: pocket.name,
-                              kind: 'Pocket',
-                              amount: personalTotal,
-                              total: total,
-                              max: personalTotal,
-                              divider: true,
-                            ),
-                            _PlaceRow(
-                              emoji: _coxEmoji,
-                              name: "Cox's Bazar",
-                              kind: 'Tour',
-                              amount: coxTotal,
-                              total: total,
-                              max: personalTotal,
-                              divider: true,
-                            ),
-                            _PlaceRow(
-                              emoji: _weddingEmoji,
-                              name: "Niece's wedding",
-                              kind: 'Gifts',
-                              amount: weddingTotal,
-                              total: total,
-                              max: personalTotal,
-                              divider: false,
-                            ),
-                          ],
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: BandCard(
+                            title: 'Where it went',
+                            trailingText: past ? '1 pocket' : '1 pocket, 2 occasions',
+                            child: Padding(
+                              padding: BandCard.listPadding,
+                              child: Column(
+                                children: [
+                                  _PlaceRow(
+                                    emoji: pocket.emoji,
+                                    name: pocket.name,
+                                    kind: 'Pocket',
+                                    amount: personalTotal,
+                                    total: total,
+                                    max: personalTotal,
+                                    divider: !past,
+                                  ),
+                                  if (!past) ...[
+                                    _PlaceRow(
+                                      emoji: _coxEmoji,
+                                      name: "Cox's Bazar",
+                                      kind: 'Tour',
+                                      amount: coxTotal,
+                                      total: total,
+                                      max: personalTotal,
+                                      divider: true,
+                                    ),
+                                    _PlaceRow(
+                                      emoji: _weddingEmoji,
+                                      name: "Niece's wedding",
+                                      kind: 'Gifts',
+                                      amount: weddingTotal,
+                                      total: total,
+                                      max: personalTotal,
+                                      divider: false,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        for (final g in groupByDay(all))
+                          DayCard(
+                            group: g,
+                            today: _today,
+                            format: fmt,
+                            categories: categories,
+                            onRow: (_, _, {required held}) {},
+                          ),
+                      ],
                     ),
                   ),
-                  for (final g in groupByDay(all))
-                    DayCard(
-                      group: g,
-                      today: _today,
-                      format: fmt,
-                      categories: categories,
-                      onRow: (_, _, {required held}) {},
-                    ),
                 ],
               ),
             ),
@@ -345,6 +381,13 @@ void main() {
     final db = await open(tester, height: 1320);
     await pushMock(tester, const _AllExpenses());
     await saveBoard(tester, 'all_screen');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
+  testWidgets('all expenses: an earlier month, with This month', (tester) async {
+    final db = await open(tester, height: 1000);
+    await pushMock(tester, const _AllExpenses(past: true));
+    await saveBoard(tester, 'all_screen_past');
     await closeApp(tester, db);
   }, skip: !mockShotsEnabled);
 
