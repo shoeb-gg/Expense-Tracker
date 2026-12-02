@@ -108,8 +108,14 @@ class _ReminderFormScreenState extends ConsumerState<ReminderFormScreen> {
     return amount;
   }
 
+  /// Takes focus off the name or the amount before a sheet opens, and makes
+  /// the screen forget it had it. `FocusScope.of(context).unfocus()` would
+  /// not do: when the sheet closes, the screen's own scope puts focus back
+  /// on the field and the keyboard opens again.
+  void _dropFocus() => FocusManager.instance.primaryFocus?.unfocus();
+
   Future<void> _pickCategory(List<ExpenseCategory> categories) async {
-    FocusScope.of(context).unfocus();
+    _dropFocus();
     final picked = await showAppSheet<Object>(
       context,
       builder: (sheet) => AppSheet(
@@ -146,6 +152,7 @@ class _ReminderFormScreenState extends ConsumerState<ReminderFormScreen> {
   }
 
   Future<void> _pickWeekday() async {
+    _dropFocus();
     final picked = await showOptionSheet<int>(
       context,
       title: 'Day of the week',
@@ -156,22 +163,19 @@ class _ReminderFormScreenState extends ConsumerState<ReminderFormScreen> {
   }
 
   Future<void> _pickMonthDay() async {
-    final picked = await showAppSheet<int>(
-      context,
-      builder: (sheet) => _MonthDaySheet(current: _monthDay),
-    );
+    _dropFocus();
+    final picked = await showAppSheet<int>(context, builder: (sheet) => _MonthDaySheet(current: _monthDay));
     if (picked != null && mounted) setState(() => _monthDay = picked);
   }
 
   Future<void> _pickTime() async {
-    final picked = await showAppSheet<int>(
-      context,
-      builder: (sheet) => _TimeSheet(initial: _minuteOfDay),
-    );
+    _dropFocus();
+    final picked = await showAppSheet<int>(context, builder: (sheet) => _TimeSheet(initial: _minuteOfDay));
     if (picked != null && mounted) setState(() => _minuteOfDay = picked);
   }
 
   Future<void> _pickPocket(List<Pocket> pockets, int current) async {
+    _dropFocus();
     final picked = await showPocketSheet(context, pockets: pockets, current: current, move: false);
     if (picked != null && mounted) setState(() => _pocketId = picked);
   }
@@ -217,11 +221,7 @@ class _ReminderFormScreenState extends ConsumerState<ReminderFormScreen> {
       await ref.read(reminderActionsProvider).syncNotifications();
       if (!mounted) return;
       if (!allowed) {
-        showToast(
-          context,
-          'Notifications are off for this app',
-          detail: 'The bill still shows here and on Home.',
-        );
+        showToast(context, 'Notifications are off for this app', detail: 'The bill still shows here and on Home.');
       }
       await Navigator.of(context).maybePop();
     } finally {
@@ -592,7 +592,10 @@ class _TimeSheetState extends State<_TimeSheet> {
         selectionOverlay: const SizedBox.shrink(),
         onSelectedItemChanged: onChanged,
         children: [
-          for (var i = 0; i < count; i++) Center(child: Text(label(i), style: style.copyWith(color: c.text))),
+          for (var i = 0; i < count; i++)
+            Center(
+              child: Text(label(i), style: style.copyWith(color: c.text)),
+            ),
         ],
       ),
     );

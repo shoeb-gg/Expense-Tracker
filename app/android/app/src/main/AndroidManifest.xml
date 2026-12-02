@@ -3,6 +3,11 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Bill reminders: scheduled notifications come back after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Bill reminders come at the time that was set. Without this the phone
+         may show one up to an hour late. Android 13 and later give it
+         without asking; Android 12 has its own name for it. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <application
         android:label="Spill the Bills"
         android:name="${applicationName}"

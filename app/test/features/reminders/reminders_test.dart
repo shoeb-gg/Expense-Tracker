@@ -46,6 +46,51 @@ Reminder _bill({
   createdAt: DateTime(2026, 10, 1),
 );
 
+/// The phone as a sync sees it: what waits for its time, and what is on
+/// screen.
+class _Phone {
+  final Map<int, HeldNotification> waiting = {};
+  final Map<int, HeldNotification> shown = {};
+
+  /// A sync: works out the changes and makes them, as the app does.
+  NotificationChanges sync(List<NotificationPlan> plans, DateTime now, {bool exact = true}) {
+    final changes = notificationChanges(
+      plans: plans,
+      waiting: waiting.values.toList(),
+      shown: shown.values.toList(),
+      now: now,
+      exact: exact,
+    );
+    for (final id in changes.remove) {
+      waiting.remove(id);
+      shown.remove(id);
+    }
+    for (final p in changes.schedule) {
+      waiting[p.id] = HeldNotification(
+        id: p.id,
+        title: p.title,
+        body: p.body,
+        payload: notificationPayload(p, exact: exact),
+      );
+    }
+    return changes;
+  }
+
+  /// The phone shows what was waiting for [when].
+  void show(DateTime when) {
+    final mark = ' o${when.millisecondsSinceEpoch ~/ 60000}';
+    final ids = [
+      for (final w in waiting.values)
+        if (w.payload!.contains(mark)) w.id,
+    ];
+    expect(ids, hasLength(1), reason: 'one notification waits for $when');
+    shown[ids.single] = waiting.remove(ids.single)!;
+  }
+
+  /// The titles on screen.
+  List<String?> get onScreen => [for (final n in shown.values) n.title];
+}
+
 void main() {
   setUpAll(loadShotFonts);
 
@@ -53,19 +98,35 @@ void main() {
     const fmt = AmountFormat(showDecimals: false);
     final oct18 = dayOf(2026, 10, 18);
 
-    test('not due yet: "due today" on the day, then every day after', () {
+    test('not due yet: "due today" on the day, then "still to pay" each day after', () {
       final plans = planNotifications(
         [_bill(nextDue: dayOf(2026, 10, 25))],
         now: DateTime(2026, 10, 18, 10, 18),
         format: fmt,
       );
-      expect(plans, hasLength(2));
-      expect((plans[0].id, plans[0].when, plans[0].daily), (2, DateTime(2026, 10, 25, 9), false));
-      expect(plans[0].title, 'Electric Bill is due today');
+      expect(plans, hasLength(reminderDaysAhead));
+      expect(
+        [for (final p in plans) p.when],
+        [for (var d = 25; d < 25 + reminderDaysAhead; d++) DateTime(2026, 10, d, 9)],
+      );
+      expect((plans[0].first, plans[0].title), (true, 'Electric Bill is due today'));
       expect(plans[0].body, 'Usually 6,765. Tap Paid to add the expense.');
-      expect((plans[1].id, plans[1].when, plans[1].daily), (3, DateTime(2026, 10, 26, 9), true));
-      expect(plans[1].title, 'Electric Bill is still to pay');
-      expect(plans[1].body, 'Due since Oct 25. Usually 6,765.');
+      for (final p in plans.skip(1)) {
+        expect((p.first, p.title), (false, 'Electric Bill is still to pay'));
+        expect(p.body, 'Due since Oct 25. Usually 6,765.');
+      }
+    });
+
+    test('nothing is told to show before the due day', () {
+      // The phone starts a daily notification at its next time of day, also
+      // when it was meant for later: so each day gets its own, none daily.
+      final now = DateTime(2026, 10, 18, 10, 18);
+      final plans = planNotifications(
+        [_bill(nextDue: dayOf(2026, 10, 25))],
+        now: now,
+        format: fmt,
+      );
+      expect(plans.where((p) => p.when.isBefore(DateTime(2026, 10, 25, 9))), isEmpty);
     });
 
     test('due today, before its time: still gets "due today" today', () {
@@ -74,10 +135,10 @@ void main() {
         now: DateTime(2026, 10, 18, 7),
         format: fmt,
       );
-      expect(plans.map((p) => (p.when, p.daily)), [
-        (DateTime(2026, 10, 18, 9), false),
-        (DateTime(2026, 10, 19, 9), true),
-      ]);
+      expect(
+        [for (final p in plans.take(3)) (p.when, p.first)],
+        [(DateTime(2026, 10, 18, 9), true), (DateTime(2026, 10, 19, 9), false), (DateTime(2026, 10, 20, 9), false)],
+      );
     });
 
     test('due today, its time passed: reminded again from tomorrow', () {
@@ -86,8 +147,10 @@ void main() {
         now: DateTime(2026, 10, 18, 10, 18),
         format: fmt,
       );
-      expect(plans, hasLength(1));
-      expect((plans.single.id, plans.single.when, plans.single.daily), (3, DateTime(2026, 10, 19, 9), true));
+      expect(plans, hasLength(reminderDaysAhead));
+      expect((plans.first.when, plans.first.first), (DateTime(2026, 10, 19, 9), false));
+      expect(plans.first.title, 'Electric Bill is still to pay');
+      expect(plans.last.when, DateTime(2026, 10, 18 + reminderDaysAhead, 9));
     });
 
     test('late: today at its time when that is still ahead', () {
@@ -96,18 +159,179 @@ void main() {
         now: DateTime(2026, 10, 18, 10, 18),
         format: fmt,
       );
-      expect((plans.single.when, plans.single.daily), (DateTime(2026, 10, 18, 20, 30), true));
-      expect(plans.single.body, 'Due since Oct 15. Tap Paid when it is done.');
+      expect((plans.first.when, plans.first.first), (DateTime(2026, 10, 18, 20, 30), false));
+      expect(plans.first.body, 'Due since Oct 15. Tap Paid when it is done.');
     });
 
-    test('two notifications per reminder, never the same id', () {
-      final plans = planNotifications(
-        [_bill(id: 1, nextDue: oct18 + 2), _bill(id: 2, nextDue: oct18 + 5), _bill(id: 3, nextDue: oct18 - 1)],
-        now: DateTime(2026, 10, 18, 10, 18),
-        format: fmt,
-      );
-      expect(plans.map((p) => p.id).toList(), [2, 3, 4, 5, 7]);
-      expect(plans.map((p) => p.reminderId).toSet(), {1, 2, 3});
+    test('one notification per reminder and day, never the same id, the same id for the same day', () {
+      final bills = [
+        _bill(id: 1, nextDue: oct18 + 2),
+        _bill(id: 2, nextDue: oct18 + 5),
+        _bill(id: 3, nextDue: oct18 - 1),
+      ];
+      final plans = planNotifications(bills, now: DateTime(2026, 10, 18, 10, 18), format: fmt);
+      expect(plans, hasLength(3 * reminderDaysAhead));
+      expect({for (final p in plans) p.id}, hasLength(plans.length));
+      expect({for (final p in plans) p.reminderId}, {1, 2, 3});
+      // A day later the days they share keep their ids.
+      final later = planNotifications(bills, now: DateTime(2026, 10, 19, 10, 18), format: fmt);
+      final ids = {for (final p in plans) (p.reminderId, p.when): p.id};
+      for (final p in later) {
+        final before = ids[(p.reminderId, p.when)];
+        if (before != null) expect(p.id, before);
+      }
+    });
+
+    test('with very many reminders the soonest are kept, under what the phone allows', () {
+      final bills = [for (var i = 1; i <= 60; i++) _bill(id: i, nextDue: oct18 + i)];
+      final plans = planNotifications(bills, now: DateTime(2026, 10, 18, 10, 18), format: fmt);
+      expect(plans.length, lessThanOrEqualTo(400));
+      expect(plans.first.when, DateTime(2026, 10, 19, 9));
+      // Whatever is kept of a reminder starts with its "due today".
+      final firstOf = <int, NotificationPlan>{};
+      for (final p in plans) {
+        firstOf.putIfAbsent(p.reminderId, () => p);
+      }
+      expect(firstOf.values.every((p) => p.first), isTrue);
+    });
+  });
+
+  group('what a sync changes on the phone', () {
+    const fmt = AmountFormat(showDecimals: false);
+    final oct18 = dayOf(2026, 10, 18);
+
+    List<NotificationPlan> plansAt(
+      DateTime now, {
+      int? nextDue,
+      int minuteOfDay = 540,
+      String name = 'Electric Bill',
+    }) => planNotifications(
+      [_bill(nextDue: nextDue ?? oct18, minuteOfDay: minuteOfDay, name: name)],
+      now: now,
+      format: fmt,
+    );
+
+    test('the first sync schedules everything; the next one nothing', () {
+      final phone = _Phone();
+      final now = DateTime(2026, 10, 18, 8, 55);
+      expect(phone.sync(plansAt(now), now).schedule, hasLength(reminderDaysAhead));
+      final again = phone.sync(plansAt(now), now);
+      expect(again.schedule, isEmpty);
+      expect(again.remove, isEmpty);
+    });
+
+    test('the app coming back just after the time leaves today\'s notification waiting', () {
+      final phone = _Phone();
+      final early = DateTime(2026, 10, 18, 8, 55);
+      phone.sync(plansAt(early), early);
+      final waiting = phone.waiting.keys.toList();
+      // 9:00 has passed and the phone has not shown it yet (it may be late).
+      final late = DateTime(2026, 10, 18, 9, 0, 26);
+      final changes = phone.sync(plansAt(late), late);
+      expect(changes.remove, isEmpty);
+      expect(phone.waiting.keys, containsAll(waiting));
+      // Only the new last day was added.
+      expect([for (final p in changes.schedule) p.when], [DateTime(2026, 10, 18 + reminderDaysAhead, 9)]);
+      phone.show(DateTime(2026, 10, 18, 9));
+      expect(phone.onScreen, ['Electric Bill is due today']);
+    });
+
+    test('the same on a later day: "still to pay" is not lost either', () {
+      final phone = _Phone();
+      final early = DateTime(2026, 10, 18, 8, 55);
+      phone.sync(plansAt(early), early);
+      phone.show(DateTime(2026, 10, 18, 9));
+      final late = DateTime(2026, 10, 19, 9, 20);
+      final changes = phone.sync(plansAt(late), late);
+      expect(changes.remove, isEmpty);
+      phone.show(DateTime(2026, 10, 19, 9));
+      expect(phone.onScreen, ['Electric Bill is due today', 'Electric Bill is still to pay']);
+    });
+
+    test('while the bill stays due, a sync only adds the days ahead', () {
+      final phone = _Phone();
+      final early = DateTime(2026, 10, 18, 8, 55);
+      phone.sync(plansAt(early), early);
+      phone.show(DateTime(2026, 10, 18, 9));
+      for (final now in [DateTime(2026, 10, 18, 14), DateTime(2026, 10, 19, 7), DateTime(2026, 10, 21, 23, 59)]) {
+        final changes = phone.sync(plansAt(now), now);
+        expect(changes.remove, isEmpty, reason: '$now');
+        expect(changes.schedule.every((p) => !p.first), isTrue, reason: '$now');
+        expect(phone.shown, hasLength(1), reason: '$now');
+      }
+      // Nothing waits twice for one day.
+      expect({for (final w in phone.waiting.values) w.payload}, hasLength(phone.waiting.length));
+    });
+
+    test('paid: what is on screen goes, and the next due day is set', () {
+      final phone = _Phone();
+      final early = DateTime(2026, 10, 18, 8, 55);
+      phone.sync(plansAt(early), early);
+      phone.show(DateTime(2026, 10, 18, 9));
+      phone.show(DateTime(2026, 10, 19, 9));
+      final now = DateTime(2026, 10, 19, 14);
+      final changes = phone.sync(plansAt(now, nextDue: dayOf(2026, 11, 18)), now);
+      expect(phone.shown, isEmpty);
+      expect(changes.schedule, hasLength(reminderDaysAhead));
+      expect(phone.waiting, hasLength(reminderDaysAhead));
+      expect(phone.waiting.values.every((w) => w.body!.contains('Nov 18') || w.title!.endsWith('due today')), isTrue);
+    });
+
+    test('deleted: everything of that bill goes, shown or not', () {
+      final phone = _Phone();
+      final early = DateTime(2026, 10, 18, 8, 55);
+      phone.sync(plansAt(early), early);
+      phone.sync(const [], early);
+      expect(phone.waiting, isEmpty);
+
+      phone.sync(plansAt(early), early);
+      phone.show(DateTime(2026, 10, 18, 9));
+      final changes = phone.sync(const [], DateTime(2026, 10, 18, 9, 30));
+      expect(changes.schedule, isEmpty);
+      expect(phone.shown, isEmpty);
+      expect(phone.waiting, isEmpty);
+    });
+
+    test('a new time, a new name: scheduled again', () {
+      final phone = _Phone();
+      final early = DateTime(2026, 10, 18, 7);
+      phone.sync(plansAt(early), early);
+      expect(phone.sync(plansAt(early, minuteOfDay: 600), early).schedule, hasLength(reminderDaysAhead));
+      expect(phone.sync(plansAt(early, minuteOfDay: 600, name: 'Power'), early).schedule, hasLength(reminderDaysAhead));
+      expect(phone.sync(plansAt(early, minuteOfDay: 600, name: 'Power'), early).schedule, isEmpty);
+      expect(phone.waiting, hasLength(reminderDaysAhead));
+    });
+
+    test('what version 1.2.0 scheduled is replaced', () {
+      final phone = _Phone();
+      final now = DateTime(2026, 10, 18, 10);
+      // It scheduled "due today" as 2 and a daily "still to pay" as 3, with
+      // only the reminder's id as payload. The daily one is on screen.
+      phone.waiting[3] = const HeldNotification(id: 3, title: 'Electric Bill is still to pay', body: 'x', payload: '1');
+      phone.shown[3] = phone.waiting[3]!;
+      phone.sync(plansAt(now), now);
+      expect(phone.waiting.keys, isNot(contains(3)));
+      expect(phone.waiting, hasLength(reminderDaysAhead));
+      // Taking its alarm away takes it off the screen too; the next one comes
+      // at the bill's next time.
+      expect(phone.shown, isEmpty);
+    });
+
+    test('asked to be exact where it was not: scheduled again', () {
+      final phone = _Phone();
+      final now = DateTime(2026, 10, 18, 7);
+      phone.sync(plansAt(now), now, exact: false);
+      expect(phone.sync(plansAt(now), now, exact: false).schedule, isEmpty);
+      expect(phone.sync(plansAt(now), now).schedule, hasLength(reminderDaysAhead));
+    });
+
+    test('a tap finds its reminder in the old and the new payload', () {
+      final plan = plansAt(DateTime(2026, 10, 18, 7)).first;
+      expect(reminderOfPayload(notificationPayload(plan, exact: true)), 1);
+      expect(reminderOfPayload(notificationPayload(plan, exact: false)), 1);
+      expect(reminderOfPayload('17'), 17);
+      expect(reminderOfPayload(null), isNull);
+      expect(reminderOfPayload(''), isNull);
     });
   });
 
@@ -310,8 +534,55 @@ void main() {
       expect((r.name, r.amount, r.repeat, r.monthDay, r.weekday, r.minuteOfDay), ('Gas', 125050, 2, 18, null, 540));
       expect(r.nextDue, sampleToday, reason: 'the 18th is today');
       expect(phone.asked, 1);
-      expect(phone.titles, ['Gas is still to pay']);
+      expect(phone.titles.toSet(), {'Gas is still to pay'});
       expect(find.text('Due now'), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('after a name is typed, the pickers do not bring the keyboard back', (tester) async {
+      final db = openTestDatabase();
+      await pumpApp(tester, db: db, location: Routes.newReminder, notifications: FakeReminderNotifications());
+      await boardHeight(tester, 1000);
+
+      /// Whether the soft keyboard would be open: a text field has focus.
+      bool aFieldHasFocus() =>
+          tester.widgetList<EditableText>(find.byType(EditableText)).any((field) => field.focusNode.hasFocus);
+
+      Future<void> typeInName() async {
+        await tester.tap(find.byType(TextField).first);
+        await settle(tester);
+        expect(aFieldHasFocus(), isTrue);
+      }
+
+      await typeInName();
+      await tester.tap(find.text('Choose a category'));
+      await settle(tester);
+      await tester.tap(find.text('Gas'));
+      await settle(tester);
+      expect(aFieldHasFocus(), isFalse, reason: 'after the category sheet');
+
+      await typeInName();
+      await tester.tap(find.text('Time'));
+      await settle(tester);
+      await tester.tap(find.text('Done'));
+      await settle(tester);
+      expect(aFieldHasFocus(), isFalse, reason: 'after the time sheet');
+
+      await typeInName();
+      await tester.tap(find.text('Day of the month'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(aFieldHasFocus(), isFalse, reason: 'after the day sheet');
+
+      await tester.tap(find.text('Weekly'));
+      await settle(tester);
+      await typeInName();
+      await tester.tap(find.text('Day of the week'));
+      await settle(tester);
+      await tester.tap(find.text('Monday'));
+      await settle(tester);
+      expect(aFieldHasFocus(), isFalse, reason: 'after the weekday sheet');
       await closeApp(tester, db);
     });
 

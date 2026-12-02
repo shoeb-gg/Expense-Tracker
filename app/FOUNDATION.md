@@ -310,6 +310,9 @@ repeat, weekday, monthDay, minuteOfDay})` -> id, `update(Reminder)`,
 follow. Providers: `remindersProvider`, `dueRemindersProvider`,
 `upcomingRemindersProvider`, `reminderProvider(id)`. Tests replace
 `reminderNotificationsProvider` with a fake (`pumpApp(notifications:)`).
+A sync never schedules everything again: `planNotifications` says what
+should be there, `notificationChanges` what differs from what the phone
+holds (both in `reminders/reminder_notifications.dart`, plain data).
 
 **LearnedWordsRepo** (`learnedWordsRepoProvider`): `learn(word, categoryId)`,
 `learnAll(words, categoryId)`, `lookup(words)` -> `Map<word, id>`,
