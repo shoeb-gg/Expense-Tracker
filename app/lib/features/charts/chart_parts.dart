@@ -197,22 +197,32 @@ class ShareRow extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       // The name and, quieter, what it is: one line that
-                      // takes all the room the amount leaves.
+                      // takes all the room the amount leaves. When both do
+                      // not fit (large text, a long name) the kind is left
+                      // out, so it never shows half ("Gi...").
                       Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(text: name),
-                              if (hasKind)
-                                TextSpan(
-                                  text: '  $kind',
-                                  style: AppText.sub.copyWith(color: c.text3),
-                                ),
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.rowTitle.copyWith(color: c.text),
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final base = DefaultTextStyle.of(context).style;
+                            final nameStyle = AppText.rowTitle.copyWith(color: c.text);
+                            final kindStyle = AppText.sub.copyWith(color: c.text3);
+                            final showKind =
+                                hasKind &&
+                                titleWidth(context, name, base.merge(nameStyle)) +
+                                        titleWidth(context, '  $kind', base.merge(kindStyle)) <=
+                                    box.maxWidth;
+                            return Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(text: name),
+                                  if (showKind) TextSpan(text: '  $kind', style: kindStyle),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: nameStyle,
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: 8),

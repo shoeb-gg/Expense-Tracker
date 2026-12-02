@@ -311,13 +311,15 @@ class HomeExpenseRow extends StatelessWidget {
     final categoryName = category?.name ?? '';
     final tile = EmojiTile(emoji: category?.emoji ?? '');
     final budget = this.budget;
+    final tag = this.tag;
     return ListRow(
       title: note.isNotEmpty ? note : categoryName,
       subtitle: note.isEmpty
           ? tag
           : tag == null
           ? categoryName
-          : '$categoryName · $tag',
+          : null,
+      subtitleWidget: note.isNotEmpty && tag != null ? _PlaceLine(category: categoryName, place: tag) : null,
       leading: budget == null
           ? tile
           : CustomPaint(
@@ -334,6 +336,30 @@ class HomeExpenseRow extends StatelessWidget {
       divider: divider,
       onTap: onTap,
       onLongPress: onLongPress,
+    );
+  }
+}
+
+/// The quiet line of a row that also says where the expense belongs:
+/// "Snacks · 🏖️ Cox's Bazar". When both do not fit on the line (a long
+/// category name, large text) only the place shows: the tile's emoji already
+/// stands for the category, and the place is what this line is for.
+class _PlaceLine extends StatelessWidget {
+  const _PlaceLine({required this.category, required this.place});
+
+  final String category;
+  final String place;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.sub.copyWith(color: context.colors.text3);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final both = '$category · $place';
+        final measured = DefaultTextStyle.of(context).style.merge(style);
+        final fits = titleWidth(context, both, measured) <= box.maxWidth;
+        return Text(fits ? both : place, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+      },
     );
   }
 }

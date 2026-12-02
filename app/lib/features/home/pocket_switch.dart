@@ -407,22 +407,29 @@ class _PanelButton extends StatelessWidget {
         onTap: onTap,
         color: c.tile,
         borderRadius: BorderRadius.circular(16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 20, color: c.accent),
-              const SizedBox(width: 6),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.buttonQuiet.copyWith(color: c.text),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // At the text sizes above the default the plus gives way, so
+              // "New occasion" keeps its size (the rule of the pocket pill
+              // on Add expense). Every button of the panel follows it, so
+              // the pairs stay alike.
+              if (icon != null && MediaQuery.textScalerOf(context).scale(12) <= 12.01) ...[
+                Icon(icon, size: 20, color: c.accent),
+                const SizedBox(width: 6),
+              ],
+              // A label that still does not fit is drawn smaller; it never
+              // ends in "...".
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: AppText.buttonQuiet.copyWith(color: c.text)),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

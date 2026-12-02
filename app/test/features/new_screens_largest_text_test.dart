@@ -1,0 +1,91 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:spill_the_bills/data/db.dart';
+import 'package:spill_the_bills/features/home/pocket_button.dart';
+import 'package:spill_the_bills/router.dart';
+import 'package:spill_the_bills/state/settings.dart';
+
+import '../support/occasion_samples.dart';
+import '../support/reminder_samples.dart';
+import '../support/shots.dart';
+import '../support/text_fit.dart';
+
+/// Reminders, Occasions, All expenses and the emoji picker at the largest
+/// text size on a 360 x 780 phone: nothing overflows and no text is cut.
+/// A long name the user typed may end in "…" (as pocket names and expense
+/// titles do everywhere); the app's own words and every figure show whole.
+void main() {
+  setUpAll(loadShotFonts);
+
+  // The ids fillSampleOccasions gives (Personal is 1).
+  const sajek = 2;
+  const cox = 5;
+
+  Future<AppDatabase> open(WidgetTester tester, String location) async {
+    final db = await sampleDatabase(tester);
+    await tester.runAsync(() => fillSampleReminders(db));
+    await tester.runAsync(() => fillSampleOccasions(db));
+    await pumpApp(
+      tester,
+      db: db,
+      location: location,
+      settings: AppSettings(textScale: textScaleSteps.last),
+    );
+    return db;
+  }
+
+  // The long names of the sample occasions, as the user would type them.
+  const typedNames = ["Niece's wedding", "Colleague's birthday"];
+
+  /// The cut texts that are not just a typed name.
+  List<String> cut(WidgetTester tester) => [
+    for (final t in cutTexts(tester))
+      if (!typedNames.any((n) => t.startsWith('"$n"'))) t,
+  ];
+
+  /// Looks at the screen as it is, then all the way down its first list.
+  Future<void> check(WidgetTester tester, String what) async {
+    expect(tester.takeException(), isNull, reason: what);
+    expect(cut(tester), isEmpty, reason: what);
+    final lists = find.byType(Scrollable);
+    if (lists.evaluate().isEmpty) return;
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(lists.first, const Offset(0, -500), warnIfMissed: false);
+      await settle(tester);
+      expect(tester.takeException(), isNull, reason: '$what, scrolled');
+      expect(cut(tester), isEmpty, reason: '$what, scrolled');
+    }
+  }
+
+  final screens = <String, String>{
+    'Home with bills to pay and occasions': Routes.home,
+    'Reminders': Routes.reminders,
+    'Add reminder': Routes.newReminder,
+    'All occasions': Routes.occasions,
+    'an open occasion': Routes.occasion(cox),
+    'a finished occasion': Routes.occasion(sajek),
+    'New occasion': Routes.newOccasion,
+    'Edit occasion': Routes.editOccasion(cox),
+    'All expenses': Routes.allExpenses,
+    'New category (the emoji card)': Routes.newCategory,
+    'New pocket (the emoji card)': Routes.newPocket,
+    'All emojis': Routes.emojis,
+  };
+
+  for (final MapEntry(key: what, value: location) in screens.entries) {
+    testWidgets('$what fits at the largest text', (tester) async {
+      final db = await open(tester, location);
+      await check(tester, what);
+      await closeApp(tester, db);
+    });
+  }
+
+  testWidgets('the pocket panel with occasions fits at the largest text', (tester) async {
+    final db = await open(tester, Routes.home);
+    await tester.tap(find.byType(PocketButton));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(cut(tester), isEmpty);
+    await closeApp(tester, db);
+  });
+}

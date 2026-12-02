@@ -25,6 +25,7 @@ import '../../support/reminder_samples.dart';
 import '../../support/sample_data.dart';
 import '../../support/shots.dart';
 import '../../support/test_db.dart';
+import '../../support/text_cut.dart';
 
 Reminder _bill({
   int id = 1,
@@ -134,7 +135,8 @@ void main() {
         expect(find.descendant(of: find.widgetWithText(ListRow, name), matching: find.text(next)), findsOneWidget);
       }
       expect(find.text('Every Friday'), findsOneWidget);
-      expect(find.text('Every month on the 1st'), findsOneWidget);
+      // The line wraps with large text, so its last words are kept together.
+      expect(noteText('Every month on the 1st'), findsOneWidget);
       await closeApp(tester, db);
     });
 

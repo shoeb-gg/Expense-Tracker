@@ -101,6 +101,10 @@ class RemindersScreen extends ConsumerWidget {
                                         leading: EmojiTile(emoji: categories[upcoming[i].categoryId]?.emoji ?? ''),
                                         title: upcoming[i].name,
                                         subtitle: schedule(upcoming[i]),
+                                        // With large text "Every month on
+                                        // the 25th" wraps beside the date.
+                                        wrap: true,
+                                        titleMaxLines: 1,
                                         trailing: RowValue(nextLabel(upcoming[i].nextDue, today)),
                                         divider: i < upcoming.length - 1,
                                         onTap: () => unawaited(context.push(Routes.editReminder(upcoming[i].id))),

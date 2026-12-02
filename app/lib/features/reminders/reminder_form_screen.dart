@@ -353,6 +353,10 @@ class _ReminderFormScreenState extends ConsumerState<ReminderFormScreen> {
                               : EmojiTile(emoji: category.emoji),
                           title: category?.name ?? 'Choose a category',
                           subtitle: 'Paying it adds an expense here',
+                          // With large text the line wraps instead of
+                          // ending in "...".
+                          wrap: true,
+                          titleMaxLines: 1,
                           trailing: const RowChevron(),
                           divider: false,
                           onTap: () => unawaited(_pickCategory(categories)),
@@ -400,16 +404,34 @@ class _ReminderFormScreenState extends ConsumerState<ReminderFormScreen> {
                     BandCard(
                       title: 'Repeats',
                       bandHeight: BandCard.tallBand,
-                      trailing: AppSegmented<ReminderRepeat>(
-                        segments: const [
-                          Segment(ReminderRepeat.daily, 'Daily'),
-                          Segment(ReminderRepeat.weekly, 'Weekly'),
-                          Segment(ReminderRepeat.monthly, 'Monthly'),
+                      // The title takes the room it needs; with large text
+                      // the switch beside it is drawn a little smaller
+                      // instead of the title ending in "...".
+                      titleWidget: Row(
+                        children: [
+                          Text('Repeats', maxLines: 1, style: AppText.cardTitle),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: AppSegmented<ReminderRepeat>(
+                                  segments: const [
+                                    Segment(ReminderRepeat.daily, 'Daily'),
+                                    Segment(ReminderRepeat.weekly, 'Weekly'),
+                                    Segment(ReminderRepeat.monthly, 'Monthly'),
+                                  ],
+                                  value: _repeat,
+                                  onChanged: (v) => setState(() => _repeat = v),
+                                  size: SegmentedSize.compact,
+                                  segmentWidth: 70,
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
-                        value: _repeat,
-                        onChanged: (v) => setState(() => _repeat = v),
-                        size: SegmentedSize.compact,
-                        segmentWidth: 70,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
