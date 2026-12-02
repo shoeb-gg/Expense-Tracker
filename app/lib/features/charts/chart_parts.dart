@@ -130,6 +130,136 @@ class ShareBar extends StatelessWidget {
       );
 }
 
+/// A row that compares one part with the others: an emoji tile, a name (with
+/// an optional quieter [kind] after it) and the amount, and under them a
+/// [ShareBar] with the part's share. The categories of an occasion and the
+/// places of All expenses use it.
+///
+/// [fraction] is the bar's length (1 for the biggest part). The row is at
+/// least [minHeight] and grows with large text.
+class ShareRow extends StatelessWidget {
+  const ShareRow({
+    super.key,
+    required this.emoji,
+    required this.name,
+    this.kind,
+    required this.amount,
+    required this.share,
+    required this.fraction,
+    required this.color,
+    required this.divider,
+    this.minHeight = 68,
+    this.onTap,
+  });
+
+  final String emoji;
+  final String name;
+
+  /// What the part is ("Pocket", "Tour"), drawn small after the name.
+  final String? kind;
+
+  /// The amount, formatted.
+  final String amount;
+
+  /// "43.5%".
+  final String share;
+  final double fraction;
+
+  /// The bar's colour.
+  final Color color;
+  final bool divider;
+  final double minHeight;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kind = this.kind;
+    final hasKind = kind != null && kind.isNotEmpty;
+    final row = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      child: Row(
+        children: [
+          const SizedBox(width: 16),
+          EmojiTile(emoji: emoji),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              constraints: BoxConstraints(minHeight: minHeight),
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: divider ? BoxDecoration(border: Border(bottom: BorderSide(color: c.line))) : null,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      // The name and, quieter, what it is: one line that
+                      // takes all the room the amount leaves.
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: name),
+                              if (hasKind)
+                                TextSpan(
+                                  text: '  $kind',
+                                  style: AppText.sub.copyWith(color: c.text3),
+                                ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.rowTitle.copyWith(color: c.text),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(amount, style: AppText.rowAmount.copyWith(color: c.text)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    // 16 px; larger with larger text, so the share is not
+                    // cut off.
+                    height: MediaQuery.textScalerOf(context).scale(16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ShareBar(fraction: fraction, color: color),
+                        ),
+                        const SizedBox(width: 8),
+                        // At least 44 px; "100.0%" widens it and the bar
+                        // gives way, so the right edge never moves.
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 44),
+                          child: Text(
+                            share,
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: ChartText.share(c),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final label = '$name${hasKind ? ', $kind' : ''}, $amount, $share';
+    if (onTap == null) {
+      return Semantics(container: true, label: label, child: ExcludeSemantics(child: row));
+    }
+    return Pressable(onTap: onTap, semanticLabel: label, child: ExcludeSemantics(child: row));
+  }
+}
+
 /// The "Details" pill (opens the category drill-down): in the ring centre,
 /// and on the selected row of the ranked list.
 class DetailsPill extends StatelessWidget {

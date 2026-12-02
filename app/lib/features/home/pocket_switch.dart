@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/days.dart';
 import '../../data/db.dart';
+import '../../state/occasions.dart';
 import '../../state/providers.dart';
 import '../../theme/symbols.dart';
 import '../../theme/text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
+import '../occasions/occasion_logic.dart';
 import 'home_state.dart';
 import 'pocket_button.dart';
 
@@ -31,6 +33,23 @@ class AddPocketChoice extends PocketSwitchChoice {
 /// "Manage".
 class ManagePocketsChoice extends PocketSwitchChoice {
   const ManagePocketsChoice();
+}
+
+/// An open occasion's row: open its page.
+class OpenOccasionChoice extends PocketSwitchChoice {
+  const OpenOccasionChoice(this.occasionId);
+
+  final int occasionId;
+}
+
+/// "New occasion".
+class NewOccasionChoice extends PocketSwitchChoice {
+  const NewOccasionChoice();
+}
+
+/// "All occasions".
+class AllOccasionsChoice extends PocketSwitchChoice {
+  const AllOccasionsChoice();
 }
 
 /// Opens "Your pockets" just under the pocket button (PocketSwitch board).
@@ -97,8 +116,10 @@ class _PocketSwitchLayer extends StatelessWidget {
 }
 
 /// The panel itself: title, one radio row per pocket with this month's
-/// total, then "Add pocket" and "Manage". Scrolls when there are many
-/// pockets. Pops a [PocketSwitchChoice].
+/// total, then "Add pocket" and "Manage"; under them "Occasions": a row per
+/// open occasion with what it cost so far, then "New occasion" and "All
+/// occasions". What is under the title scrolls when it does not fit. Pops a
+/// [PocketSwitchChoice].
 class PocketSwitchPanel extends ConsumerWidget {
   const PocketSwitchPanel({super.key});
 
@@ -121,6 +142,9 @@ class PocketSwitchPanel extends ConsumerWidget {
         const <int, int>{};
     final hidden = ref.watch(homeTotalHiddenProvider);
     final fmt = ref.watch(amountFormatProvider);
+    final occasions = ref.watch(openOccasionsProvider);
+    final groups = ref.watch(occasionGroupsProvider).value ?? const <OccasionGroup>[];
+    final spent = ref.watch(placeTotalsProvider).value ?? const <int, int>{};
 
     String note(Pocket p) {
       if (hidden) return '$maskedAmount this month';
@@ -170,41 +194,82 @@ class PocketSwitchPanel extends ConsumerWidget {
                       children: [
                         for (var i = 0; i < pockets.length; i++) ...[
                           if (i > 0) const SizedBox(height: 8),
-                          _PocketRadioRow(
-                            pocket: pockets[i],
+                          _PanelRow(
+                            emoji: pockets[i].emoji,
+                            name: pockets[i].name,
                             selected: pockets[i].id == currentId,
                             note: note(pockets[i]),
+                            trailing: _RadioMark(selected: pockets[i].id == currentId),
                             onTap: () => Navigator.of(
                               context,
                             ).pop(SwitchToPocket(pockets[i].id)),
                           ),
                         ],
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _PanelButton(
+                                label: 'Add pocket',
+                                icon: Symbols.add_rounded,
+                                onTap: () => Navigator.of(context).pop(const AddPocketChoice()),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _PanelButton(
+                                label: 'Manage',
+                                onTap: () => Navigator.of(context).pop(const ManagePocketsChoice()),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        Text('Occasions', style: AppText.screenTitle.copyWith(color: c.text)),
+                        const SizedBox(height: 2),
+                        Text(
+                          occasions.isEmpty ? 'For a trip, a wedding gift and the like.' : 'Tap one to open it.',
+                          style: AppText.body.copyWith(color: c.text2),
+                        ),
+                        const SizedBox(height: 14),
+                        for (final o in occasions) ...[
+                          _PanelRow(
+                            emoji: o.emoji,
+                            name: o.name,
+                            selected: false,
+                            note: occasionSoFar(
+                              group: occasionGroupName(groups, o),
+                              total: spent[o.id] ?? 0,
+                              format: fmt,
+                              mask: hidden ? maskedAmount : null,
+                            ),
+                            trailing: const RowChevron(),
+                            onTap: () => Navigator.of(context).pop(OpenOccasionChoice(o.id)),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _PanelButton(
+                                label: 'New occasion',
+                                icon: Symbols.add_rounded,
+                                onTap: () => Navigator.of(context).pop(const NewOccasionChoice()),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _PanelButton(
+                                label: 'All occasions',
+                                onTap: () => Navigator.of(context).pop(const AllOccasionsChoice()),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _PanelButton(
-                      label: 'Add pocket',
-                      icon: Symbols.add_rounded,
-                      onTap: () =>
-                          Navigator.of(context).pop(const AddPocketChoice()),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _PanelButton(
-                      label: 'Manage',
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pop(const ManagePocketsChoice()),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
@@ -214,17 +279,23 @@ class PocketSwitchPanel extends ConsumerWidget {
   }
 }
 
-class _PocketRadioRow extends StatelessWidget {
-  const _PocketRadioRow({
-    required this.pocket,
+/// A row of the panel: an emoji box, a name over a quiet line, and what
+/// [trailing] holds (a pocket's radio mark, an occasion's chevron).
+class _PanelRow extends StatelessWidget {
+  const _PanelRow({
+    required this.emoji,
+    required this.name,
     required this.selected,
     required this.note,
+    required this.trailing,
     required this.onTap,
   });
 
-  final Pocket pocket;
+  final String emoji;
+  final String name;
   final bool selected;
   final String note;
+  final Widget trailing;
   final VoidCallback onTap;
 
   @override
@@ -242,7 +313,7 @@ class _PocketRadioRow extends StatelessWidget {
           padding: const EdgeInsets.only(left: 10, right: 16),
           child: Row(
             children: [
-              EmojiTile(emoji: pocket.emoji, background: c.surface),
+              EmojiTile(emoji: emoji, background: c.surface),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -253,7 +324,7 @@ class _PocketRadioRow extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            pocket.name,
+                            name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.rowTitle.copyWith(
@@ -283,7 +354,7 @@ class _PocketRadioRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              _RadioMark(selected: selected),
+              trailing,
             ],
           ),
         ),

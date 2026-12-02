@@ -379,6 +379,21 @@ class ExpensesRepo {
         );
   }
 
+  /// First and last day with an expense, for every pocket and occasion that
+  /// has one: id -> span.
+  Stream<Map<int, DaySpan>> watchDaySpans() {
+    final first = _t.day.min();
+    final last = _t.day.max();
+    final q = _db.selectOnly(_t)
+      ..addColumns([_t.pocketId, first, last])
+      ..groupBy([_t.pocketId]);
+    return q.watch().map(
+          (rows) => {
+            for (final r in rows) r.read(_t.pocketId)!: (first: r.read(first), last: r.read(last)),
+          },
+        );
+  }
+
   JoinedSelectStatement<$ExpensesTable, Expense> _countQuery(
     Expression<int> n,
     int pocketId,

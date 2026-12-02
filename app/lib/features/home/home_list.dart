@@ -113,6 +113,7 @@ class DayCard extends StatelessWidget {
     required this.format,
     required this.categories,
     this.budgets = const <int, BudgetUse>{},
+    this.tagOf,
     required this.onRow,
   });
 
@@ -123,6 +124,11 @@ class DayCard extends StatelessWidget {
 
   /// Budget use by category id, for the categories that have a budget.
   final Map<int, BudgetUse> budgets;
+
+  /// Where an expense belongs ("🏖️ Cox's Bazar"), shown on its second line;
+  /// null for no tag. All expenses uses it: its days mix pockets and
+  /// occasions.
+  final String? Function(Expense expense)? tagOf;
   final ExpenseRowAction onRow;
 
   @override
@@ -215,6 +221,7 @@ class DayCard extends StatelessWidget {
                             expense: e,
                             category: categories[e.categoryId],
                             budget: budgets[e.categoryId],
+                            tag: tagOf?.call(e),
                             format: format,
                             divider: i < group.expenses.length - 1,
                             onTap: () => onRow(e, rowContext, held: false),
@@ -264,12 +271,15 @@ class _StripTexts extends StatelessWidget {
 /// An expense on Home: the category's emoji tile, the title (or the category
 /// when there is no title) with the category under it, and the amount. A
 /// category with a budget wears the budget ring of Add expense on its tile.
+/// With a [tag] the second line also says where the expense belongs:
+/// "Snacks · 🏖️ Cox's Bazar", or the tag alone under a category name.
 class HomeExpenseRow extends StatelessWidget {
   const HomeExpenseRow({
     super.key,
     required this.expense,
     required this.category,
     this.budget,
+    this.tag,
     required this.format,
     this.divider = true,
     this.onTap,
@@ -278,6 +288,9 @@ class HomeExpenseRow extends StatelessWidget {
 
   final Expense expense;
   final ExpenseCategory? category;
+
+  /// The pocket or occasion it belongs to, when the list mixes several.
+  final String? tag;
 
   /// The month's use of the category's budget; null when it has none.
   final BudgetUse? budget;
@@ -300,7 +313,11 @@ class HomeExpenseRow extends StatelessWidget {
     final budget = this.budget;
     return ListRow(
       title: note.isNotEmpty ? note : categoryName,
-      subtitle: note.isNotEmpty ? categoryName : null,
+      subtitle: note.isEmpty
+          ? tag
+          : tag == null
+          ? categoryName
+          : '$categoryName · $tag',
       leading: budget == null
           ? tile
           : CustomPaint(

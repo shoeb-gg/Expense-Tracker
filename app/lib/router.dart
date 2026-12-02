@@ -31,6 +31,9 @@ import 'features/emoji/all_emojis_screen.dart';
 import 'features/expense/details_screen.dart';
 import 'features/expense/photo_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/occasions/occasion_form_screen.dart';
+import 'features/occasions/occasion_screen.dart';
+import 'features/occasions/occasions_screen.dart';
 import 'features/pockets/pocket_form_screen.dart';
 import 'features/pockets/pockets_screen.dart';
 import 'features/reminders/reminder_form_screen.dart';
@@ -60,6 +63,14 @@ abstract final class Routes {
     ];
     return q.isEmpty ? '/add' : '/add?${q.join('&')}';
   }
+
+  /// All occasions, by group.
+  static const String occasions = '/occasions';
+  static const String newOccasion = '/occasions/new';
+
+  /// The page of one occasion.
+  static String occasion(int id) => '/occasion/$id';
+  static String editOccasion(int id) => '/occasion/$id/edit';
 
   static const String newReminder = '/reminders/new';
   static String editReminder(int id) => '/reminders/$id';
@@ -185,6 +196,10 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
           pocketId: _query(s, 'pocket'),
         ),
       ),
+      top(Routes.occasions, (_, _) => const OccasionsScreen()),
+      top(Routes.newOccasion, (_, _) => const OccasionFormScreen()),
+      top('/occasion/:id/edit', (_, s) => OccasionFormScreen(occasionId: _id(s))),
+      top('/occasion/:id', (_, s) => OccasionScreen(occasionId: _id(s))),
       top(Routes.newReminder, (_, _) => const ReminderFormScreen()),
       top('/reminders/:id', (_, s) => ReminderFormScreen(reminderId: _id(s))),
       top('/expense/:id/edit', (_, s) => AddScreen(expenseId: _id(s))),

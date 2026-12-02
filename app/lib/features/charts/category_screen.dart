@@ -114,8 +114,9 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     // The pocket shown (an expense's own one may not be the pocket in use),
     // under the name once there are two or more pockets.
     final pockets = ref.watch(pocketsProvider).value ?? const <Pocket>[];
-    final shown = pockets.where((p) => p.id == pocketId).firstOrNull;
-    final pocketLine = pocketLabel(pocketWhenSeveral(pockets, shown));
+    // An occasion is always named: it is never the pocket in use.
+    final shown = (ref.watch(placesProvider).value ?? const <int, Pocket>{})[pocketId];
+    final pocketLine = pocketLabel(shown?.groupId != null ? shown : pocketWhenSeveral(pockets, shown));
 
     final range = _range(today);
     final y = yearOfDay(range.from);

@@ -33,10 +33,24 @@ final openOccasionsProvider = Provider<List<Pocket>>((ref) {
   ];
 });
 
+/// One occasion by id (null once deleted, or while loading).
+final occasionProvider = Provider.family<Pocket?, int>((ref, id) {
+  for (final o in ref.watch(occasionsProvider).value ?? const <Pocket>[]) {
+    if (o.id == id) return o;
+  }
+  return null;
+});
+
 /// All-time total of every pocket and occasion: id -> minor units (a place
 /// without expenses is missing).
 final placeTotalsProvider = StreamProvider.autoDispose<Map<int, int>>(
   (ref) => ref.watch(expensesRepoProvider).watchPocketTotals(0, 1 << 30),
+);
+
+/// First and last day with an expense, by pocket or occasion id (a place
+/// without expenses is missing).
+final placeSpansProvider = StreamProvider.autoDispose<Map<int, DaySpan>>(
+  (ref) => ref.watch(expensesRepoProvider).watchDaySpans(),
 );
 
 /// "Tour" for the group of [occasion]; '' while the groups load.

@@ -8,19 +8,18 @@ import '../../core/days.dart';
 import '../../core/format.dart';
 import '../../data/db.dart';
 import '../../router.dart';
-import '../../state/budgets.dart';
 import '../../state/providers.dart';
 import '../../theme/symbols.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/kit.dart';
-import '../expense/delete_expense.dart';
+import '../expense/row_actions.dart';
+import '../occasions/occasion_parts.dart';
 import '../reminders/reminder_parts.dart';
 import 'hero_card.dart';
 import 'home_list.dart';
 import 'home_state.dart';
 import 'pocket_button.dart';
 import 'pocket_switch.dart';
-import 'quick_menu.dart';
 
 /// Home (tab, `/`), the PocketHome board: the pocket button, the eye and
 /// calendar buttons, the month card with the total, and the pocket's
@@ -63,14 +62,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ));
   }
 
-  Rect? _boxOf(BuildContext? ctx) {
-    final object = ctx?.findRenderObject();
-    if (object is! RenderBox || !object.attached) return null;
-    return object.localToGlobal(Offset.zero) & object.size;
-  }
-
   Future<void> _openPocketSwitch(Pocket current) async {
-    final rect = _boxOf(_pocketButtonKey.currentContext);
+    final rect = screenBoxOf(_pocketButtonKey.currentContext);
     if (rect == null) return;
     final choice = await showPocketSwitch(
       context,
@@ -85,47 +78,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         unawaited(context.push(Routes.newPocket));
       case ManagePocketsChoice():
         unawaited(context.push(Routes.pockets));
+      case OpenOccasionChoice(:final occasionId):
+        unawaited(context.push(Routes.occasion(occasionId)));
+      case NewOccasionChoice():
+        unawaited(context.push(Routes.newOccasion));
+      case AllOccasionsChoice():
+        unawaited(context.push(Routes.occasions));
     }
   }
 
-  Future<void> _onRow(
-    Expense expense,
-    BuildContext rowContext, {
-    required bool held,
-  }) async {
-    if (!held) {
-      if (SwipeArea.swipedRecently(rowContext)) return;
-      unawaited(context.push(Routes.expense(expense.id)));
-      return;
-    }
-    final rect = _boxOf(rowContext);
-    if (rect == null) return;
-    final category = ref.read(categoriesByIdProvider)[expense.categoryId];
-    final fmt = ref.read(amountFormatProvider);
-    // The lifted copy wears the row's budget ring too.
-    final month = (pocketId: expense.pocketId, monthStart: monthStartOfDay(expense.day));
-    final budget = ref.read(budgetUsesProvider(month))[expense.categoryId];
-    final action = await showQuickMenu(
-      context,
-      rowRect: rect,
-      row: HomeExpenseRow(
-        expense: expense,
-        category: category,
-        budget: budget,
-        format: fmt,
-        divider: false,
-      ),
-    );
-    if (action == null || !mounted) return;
-    switch (action) {
-      case QuickAction.edit:
-        unawaited(context.push(Routes.editExpense(expense.id)));
-      case QuickAction.details:
-        unawaited(context.push(Routes.expense(expense.id)));
-      case QuickAction.delete:
-        await deleteExpenseWithUndo(context, ref, expense);
-    }
-  }
+  Future<void> _onRow(Expense expense, BuildContext rowContext, {required bool held}) =>
+      onExpenseRow(context, ref, expense, rowContext, held: held);
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       // What needs doing now, on this
                                       // month only.
                                       top: month == thisMonth
-                                          ? [BillsToPayCard(pocketId: pocket.id)]
+                                          ? [BillsToPayCard(pocketId: pocket.id), const OccasionsCard()]
                                           : const [],
                                     ),
                                   ),
