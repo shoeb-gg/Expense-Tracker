@@ -66,12 +66,14 @@ Future<void> loadMockIcons() async {
   _iconsLoaded = true;
 }
 
-/// Shows [screen] over the pumped app, at once (no slide).
-Future<void> pushMock(WidgetTester tester, Widget screen) async {
+/// Shows [screen] over the pumped app, at once (no slide). With [opaque]
+/// false what is under it stays visible (a pop-up drawn over a screen).
+Future<void> pushMock(WidgetTester tester, Widget screen, {bool opaque = true}) async {
   final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
   unawaited(
     nav.push<void>(
       PageRouteBuilder<void>(
+        opaque: opaque,
         pageBuilder: (_, _, _) => screen,
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
