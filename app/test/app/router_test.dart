@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spill_the_bills/core/days.dart';
 import 'package:spill_the_bills/features/add/add_screen.dart';
+import 'package:spill_the_bills/features/all_expenses/all_expenses_screen.dart';
 import 'package:spill_the_bills/features/calendar/calendar_screen.dart';
 import 'package:spill_the_bills/features/categories/categories_screen.dart';
 import 'package:spill_the_bills/features/categories/category_form_screen.dart';
@@ -19,6 +20,9 @@ import 'package:spill_the_bills/features/data/import_screen.dart';
 import 'package:spill_the_bills/features/expense/details_screen.dart';
 import 'package:spill_the_bills/features/expense/photo_screen.dart';
 import 'package:spill_the_bills/features/home/home_screen.dart';
+import 'package:spill_the_bills/features/occasions/occasion_form_screen.dart';
+import 'package:spill_the_bills/features/occasions/occasion_screen.dart';
+import 'package:spill_the_bills/features/occasions/occasions_screen.dart';
 import 'package:spill_the_bills/features/pockets/pocket_form_screen.dart';
 import 'package:spill_the_bills/features/pockets/pockets_screen.dart';
 import 'package:spill_the_bills/features/reminders/reminder_form_screen.dart';
@@ -83,6 +87,10 @@ void main() {
     expect((await open<ReminderFormScreen>(Routes.editReminder(7))).reminderId, 7);
     final paying = await open<AddScreen>(Routes.add(reminder: 7, pocket: 2));
     expect((paying.reminderId, paying.pocketId), (7, 2));
+    await open<OccasionsScreen>(Routes.occasions);
+    expect((await open<OccasionFormScreen>(Routes.newOccasion)).occasionId, isNull);
+    expect((await open<OccasionFormScreen>(Routes.editOccasion(6))).occasionId, 6);
+    expect((await open<OccasionScreen>(Routes.occasion(6))).occasionId, 6);
     expect(find.byType(HomeScreen), findsOneWidget);
 
     await closeApp(tester, db);
@@ -99,6 +107,9 @@ void main() {
     await openInsights(tester, 'Reports');
     expect(find.byType(ReportsScreen), findsOneWidget);
     expect(bar().currentIndex, 1, reason: 'Reports is behind Insights too');
+    await openInsights(tester, 'All expenses');
+    expect(find.byType(AllExpensesScreen), findsOneWidget);
+    expect(bar().currentIndex, 1, reason: 'All expenses is behind Insights too');
     await tapTab(tester, 'Reminders');
     expect(find.byType(RemindersScreen), findsOneWidget);
     expect(bar().currentIndex, 2);
@@ -165,10 +176,12 @@ Future<void> back(WidgetTester tester) async {
 
 void backTests() {
   group('system Back on the tabs', () {
-    // Charts and Reports are behind the Insights tab's menu.
+    // Charts, Reports and All expenses are behind the Insights tab's menu.
+    const insights = {'Charts', 'Reports', 'All expenses'};
     const tabs = {
       'Charts': ChartsScreen,
       'Reports': ReportsScreen,
+      'All expenses': AllExpensesScreen,
       'Reminders': RemindersScreen,
       'Settings': SettingsScreen,
     };
@@ -179,7 +192,7 @@ void backTests() {
         final db = openTestDatabase();
         await pumpApp(tester, db: db);
         final exits = _AppExits(tester);
-        if (label == 'Charts' || label == 'Reports') {
+        if (insights.contains(label)) {
           await openInsights(tester, label);
         } else {
           await tapTab(tester, label);

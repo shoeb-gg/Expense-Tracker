@@ -257,6 +257,19 @@ class ExpensesRepo {
   }) =>
       _range(pocketId, from, to, categoryId: categoryId).watch();
 
+  /// Expenses of every pocket and occasion between [from] and [to]
+  /// (inclusive), in the order of [watchRange] (All expenses).
+  Stream<List<Expense>> watchAllInRange(int from, int to) {
+    final q = _db.select(_t)
+      ..where((e) => e.day.isBetweenValues(from, to))
+      ..orderBy([
+        (e) => OrderingTerm.desc(e.day),
+        (e) => OrderingTerm.desc(e.createdAt),
+        (e) => OrderingTerm.desc(e.id),
+      ]);
+    return q.watch();
+  }
+
   /// Same as [watchRange], once (export).
   Future<List<Expense>> listRange(
     int pocketId,

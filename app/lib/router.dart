@@ -2,10 +2,10 @@
 /// already points at the screen widget in its own file under lib/features/.
 ///
 /// Navigation rules:
-/// * Tabs (`/`, `/charts`, `/reports`, `/reminders`, `/settings`) live in
-///   the shell with the bottom bar. Switch tabs with
-///   `context.go(Routes.charts)`. Charts and Reports share the bar's
-///   Insights tab (see `AppShell`).
+/// * Tabs (`/`, `/charts`, `/reports`, `/reminders`, `/settings`, `/all`)
+///   live in the shell with the bottom bar. Switch tabs with
+///   `context.go(Routes.charts)`. Charts, Reports and All expenses share the
+///   bar's Insights tab (see `AppShell`).
 /// * Every other route opens ABOVE the shell (no bottom bar). Open them
 ///   with `context.push(...)` so Back (and the system back gesture) returns
 ///   to where the user was. Close with `context.pop()` (optionally with a
@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'features/add/add_screen.dart';
+import 'features/all_expenses/all_expenses_screen.dart';
 import 'features/calendar/calendar_screen.dart';
 import 'features/backup/backup_screen.dart';
 import 'features/categories/categories_screen.dart';
@@ -51,6 +52,10 @@ abstract final class Routes {
   static const String reports = '/reports';
   static const String reminders = '/reminders';
   static const String settings = '/settings';
+
+  /// All expenses: a month of every pocket and occasion together (behind
+  /// the Insights tab, like Charts and Reports).
+  static const String allExpenses = '/all';
 
   /// Add expense. [day]: on that day (Calendar's "Add expense on").
   /// [reminder]: filled in from that bill reminder, which saving marks paid.
@@ -182,6 +187,14 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
               GoRoute(
                 path: Routes.settings,
                 builder: (_, _) => const SettingsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.allExpenses,
+                builder: (_, _) => const AllExpensesScreen(),
               ),
             ],
           ),

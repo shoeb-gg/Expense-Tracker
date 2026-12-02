@@ -213,6 +213,12 @@ final expensesInRangeProvider =
       ref.watch(expensesRepoProvider).watchRange(k.pocketId, k.from, k.to),
 );
 
+/// Expenses of every pocket and occasion in a range, newest first.
+final allExpensesInRangeProvider =
+    StreamProvider.autoDispose.family<List<Expense>, DayRangeKey>(
+  (ref, k) => ref.watch(expensesRepoProvider).watchAllInRange(k.from, k.to),
+);
+
 /// Expenses of one category in a pocket and range, newest first.
 final categoryExpensesProvider =
     StreamProvider.autoDispose.family<List<Expense>, CategoryRange>(
