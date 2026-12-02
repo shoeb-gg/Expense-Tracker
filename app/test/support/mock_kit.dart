@@ -20,6 +20,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart' as ms;
 import 'package:path/path.dart' as p;
 import 'package:spill_the_bills/core/days.dart';
 import 'package:spill_the_bills/core/format.dart';
@@ -52,10 +53,11 @@ bool _iconsLoaded = false;
 Future<void> loadMockIcons() async {
   if (_iconsLoaded) return;
   // Where pub put the package (tests run in the app folder).
-  final config = jsonDecode(File(p.join('.dart_tool', 'package_config.json')).readAsStringSync()) as Map<String, dynamic>;
-  final package = (config['packages'] as List<dynamic>)
-      .cast<Map<String, dynamic>>()
-      .firstWhere((e) => e['name'] == 'material_symbols_icons');
+  final config =
+      jsonDecode(File(p.join('.dart_tool', 'package_config.json')).readAsStringSync()) as Map<String, dynamic>;
+  final package = (config['packages'] as List<dynamic>).cast<Map<String, dynamic>>().firstWhere(
+    (e) => e['name'] == 'material_symbols_icons',
+  );
   final root = Uri.parse(package['rootUri'] as String).toFilePath();
   final file = File(p.join(root, 'lib', 'fonts', 'MaterialSymbolsRounded.ttf'));
   final bytes = file.readAsBytesSync();
@@ -82,9 +84,7 @@ Future<void> pushMock(WidgetTester tester, Widget screen) async {
 /// Writes the current frame to `<MOCK_SHOTS_DIR>/<name>.png` at 2x.
 Future<void> saveBoard(WidgetTester tester, String name) async {
   await settle(tester);
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(const ValueKey<String>('shot-boundary')),
-  );
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey<String>('shot-boundary')));
   final file = File(p.join(mockShotsDir, '$name.png'));
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 2);
@@ -100,24 +100,203 @@ Future<void> saveBoard(WidgetTester tester, String name) async {
 ExpenseCategory categoryNamed(WidgetRef ref, String name) =>
     ref.watch(categoriesProvider).value!.firstWhere((c) => c.name == name);
 
+/// The proposed bottom bar: Home, Insights (Charts and Reports behind one
+/// tab), [plus], Reminders, Settings. Drawn exactly like the app's bar.
+/// [due] puts a dot on the bell.
+class MockNavBar extends StatelessWidget {
+  const MockNavBar({super.key, required this.current, this.due = false});
+
+  /// 0 Home, 1 Insights, 2 Reminders, 3 Settings.
+  final int current;
+  final bool due;
+
+  static const List<NavTab> tabs = [
+    NavTab('Home', Symbols.home_rounded),
+    NavTab('Insights', Symbols.donut_small_rounded),
+    NavTab('Reminders', ms.Symbols.notifications_rounded),
+    NavTab('Settings', Symbols.tune_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget tab(int i) {
+      final t = tabs[i];
+      final on = i == current;
+      final color = on ? c.accent : c.text2;
+      return Expanded(
+        child: SizedBox(
+          height: kNavBarHeight,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: on ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(t.icon, size: 24, color: color, fill: on ? 1 : 0),
+                  ),
+                  if (i == 2 && due)
+                    Positioned(
+                      top: 0,
+                      right: 9,
+                      child: Container(
+                        width: 11,
+                        height: 11,
+                        decoration: BoxDecoration(
+                          color: c.bad,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.nav, width: 2),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.label,
+                maxLines: 1,
+                style: AppText.navLabel.copyWith(color: color, fontWeight: on ? FontWeight.w700 : FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.nav,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        children: [
+          tab(0),
+          tab(1),
+          const Expanded(child: SizedBox(height: kNavBarHeight)),
+          tab(2),
+          tab(3),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tab's screen ([child]) over the proposed bottom bar and the plus
+/// button, as the app's shell lays them out.
+class MockTabs extends StatelessWidget {
+  const MockTabs({super.key, required this.current, required this.child, this.due = false});
+
+  final int current;
+  final bool due;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      backgroundColor: c.bg,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          Positioned.fill(bottom: kNavBarHeight, child: child),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: kNavBarHeight,
+            child: MockNavBar(current: current, due: due),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: kNavBarHeight - 42,
+            child: Center(child: AddFab(onTap: () {})),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The small menu that the Insights tab opens: Charts or Reports. Drawn
+/// like the app's press-and-hold menu, just above the tab.
+class MockInsightsMenu extends StatelessWidget {
+  const MockInsightsMenu({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget item(IconData icon, String label) => SizedBox(
+      height: 48,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: c.accent),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: AppText.rowTitle.copyWith(color: c.text, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(child: ColoredBox(color: c.scrim)),
+          Positioned(
+            left: 16,
+            bottom: kNavBarHeight + 8,
+            width: 184,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                color: c.pop,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [popupShadow(c)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [item(Symbols.donut_small_rounded, 'Charts'), item(Symbols.bar_chart_rounded, 'Reports')],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Home as it is, with [top] inserted above the day cards: the same header,
-/// month card, day cards, bottom bar and plus button, built from the app's
-/// own widgets over the sample data.
+/// month card and day cards, built from the app's own widgets over the
+/// sample data, on the proposed bottom bar ([due]: the dot on the bell).
 class MockHome extends ConsumerWidget {
-  const MockHome({super.key, this.top = const []});
+  const MockHome({super.key, this.top = const [], this.due = false});
 
   final List<Widget> top;
+  final bool due;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final pocket = ref.watch(currentPocketProvider);
     final today = ref.watch(todayProvider);
     final month = yearMonthOfDay(today);
     final fmt = ref.watch(amountFormatProvider);
     final categories = ref.watch(categoriesByIdProvider);
     if (pocket == null) return const SizedBox.shrink();
-    final expenses = ref
+    final expenses =
+        ref
             .watch(
               expensesInRangeProvider((
                 pocketId: pocket.id,
@@ -127,74 +306,55 @@ class MockHome extends ConsumerWidget {
             )
             .value ??
         const <Expense>[];
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            bottom: kNavBarHeight,
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PageHeader(
-                    leading: Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: PocketButton(pocket: pocket, onTap: () {}),
-                    ),
-                    actions: [
-                      RoundIconButton(icon: Symbols.visibility_rounded, onTap: () {}),
-                      RoundIconButton(icon: Symbols.calendar_month_rounded, onTap: () {}),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: HeroCard(
-                      month: month,
-                      caption: 'Spent in ${monthName(month.month)}',
-                      value: fmt.format(totalOf(expenses)),
-                      onMonthTap: () {},
-                      onValueTap: () {},
-                    ),
-                  ),
-                  Expanded(
-                    child: ScrollConfiguration(
-                      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                      child: ListView(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        children: [
-                          ...top,
-                          for (final g in groupByDay(expenses))
-                            DayCard(
-                              group: g,
-                              today: today,
-                              format: fmt,
-                              categories: categories,
-                              onRow: (_, _, {required held}) {},
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+    return MockTabs(
+      current: 0,
+      due: due,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              leading: Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: PocketButton(pocket: pocket, onTap: () {}),
+              ),
+              actions: [
+                RoundIconButton(icon: Symbols.visibility_rounded, onTap: () {}),
+                RoundIconButton(icon: Symbols.calendar_month_rounded, onTap: () {}),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: HeroCard(
+                month: month,
+                caption: 'Spent in ${monthName(month.month)}',
+                value: fmt.format(totalOf(expenses)),
+                onMonthTap: () {},
+                onValueTap: () {},
               ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: kNavBarHeight,
-            child: AppNavBar(currentIndex: 0, onTap: (_) {}),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: kNavBarHeight - 42,
-            child: Center(child: AddFab(onTap: () {})),
-          ),
-        ],
+            Expanded(
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: [
+                    ...top,
+                    for (final g in groupByDay(expenses))
+                      DayCard(
+                        group: g,
+                        today: today,
+                        format: fmt,
+                        categories: categories,
+                        onRow: (_, _, {required held}) {},
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -236,7 +396,9 @@ class MockRow extends StatelessWidget {
               height: double.infinity,
               margin: const EdgeInsets.only(right: 16),
               foregroundDecoration: divider
-                  ? BoxDecoration(border: Border(bottom: BorderSide(color: c.line)))
+                  ? BoxDecoration(
+                      border: Border(bottom: BorderSide(color: c.line)),
+                    )
                   : null,
               child: Row(
                 children: [

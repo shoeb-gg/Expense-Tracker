@@ -11,6 +11,7 @@ import 'package:spill_the_bills/data/categories_repo.dart';
 import 'package:spill_the_bills/data/db.dart';
 import 'package:spill_the_bills/data/expenses_repo.dart';
 import 'package:spill_the_bills/data/pockets_repo.dart';
+import 'package:spill_the_bills/features/charts/charts_screen.dart';
 import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/providers.dart';
 import 'package:spill_the_bills/theme/symbols.dart';
@@ -136,89 +137,97 @@ class _BillsCard extends StatelessWidget {
   }
 }
 
-/// Settings > Bill reminders: what is due, what is coming, and Add.
-class _ReminderList extends ConsumerWidget {
-  const _ReminderList();
+/// The "Add reminder" pill at the right of the Reminders tab's header.
+class _AddPill extends StatelessWidget {
+  const _AddPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pill(
+      label: 'Add reminder',
+      tone: PillTone.accent,
+      height: 40,
+      leading: Icon(Symbols.add_rounded, size: 20, color: c.onFill),
+      onTap: () {},
+    );
+  }
+}
+
+/// The Reminders tab: what is due, what is coming, and Add reminder.
+/// [empty] is the tab before the first reminder.
+class _ReminderTab extends ConsumerWidget {
+  const _ReminderTab({this.empty = false});
+
+  final bool empty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     const due = [_electric, _internet];
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: SafeArea(
+    return MockTabs(
+      current: 2,
+      due: !empty,
+      child: SafeArea(
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SubHeader(title: 'Bill reminders'),
+            const PageHeader(title: 'Reminders', actions: [_AddPill()]),
             Expanded(
-              child: Stack(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
                 children: [
-                  Positioned.fill(
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(16, 2, 16, FadeDock.listRoom(context)),
-                      children: [
-                        BandCard(
-                          title: 'Due now',
-                          icon: ms.Symbols.notifications_active_rounded,
-                          trailingText: '${due.length} to pay',
-                          child: Padding(
-                            padding: BandCard.listPadding,
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < due.length; i++)
-                                  _DueRow(due[i], divider: i < due.length - 1),
-                              ],
-                            ),
-                          ),
+                  if (empty)
+                    const MessageCard(
+                      icon: ms.Symbols.notifications_rounded,
+                      title: 'No reminders yet',
+                      message: 'Add a bill and the app reminds you when it is due.',
+                    )
+                  else ...[
+                    BandCard(
+                      title: 'Due now',
+                      icon: ms.Symbols.notifications_active_rounded,
+                      trailingText: '${due.length} to pay',
+                      child: Padding(
+                        padding: BandCard.listPadding,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < due.length; i++) _DueRow(due[i], divider: i < due.length - 1),
+                          ],
                         ),
-                        const SizedBox(height: 12),
-                        BandCard(
-                          title: 'Coming up',
-                          trailingText: 'Tap one to change it',
-                          child: Padding(
-                            padding: BandCard.listPadding,
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < _upcoming.length; i++)
-                                  MockRow(
-                                    leading: EmojiTile(emoji: categoryNamed(ref, _upcoming[i].category).emoji),
-                                    title: _upcoming[i].category,
-                                    subtitle: MockSub(_upcoming[i].schedule),
-                                    trailing: RowValue(_upcoming[i].next),
-                                    divider: i < _upcoming.length - 1,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        BandCard(
-                          title: 'How reminders work',
-                          bodyPadding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                          child: Text(
-                            'On the day a bill is due you get a notification. '
-                            'It comes back every day until you mark the bill '
-                            'paid, which adds the expense for you.',
-                            style: AppText.body.copyWith(color: c.text2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: FadeDock(
-                      child: PrimaryButton(
-                        label: 'Add reminder',
-                        icon: Symbols.add_rounded,
-                        iconSize: 22,
-                        glow: true,
-                        onPressed: () {},
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    BandCard(
+                      title: 'Coming up',
+                      trailingText: 'Tap one to change it',
+                      child: Padding(
+                        padding: BandCard.listPadding,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < _upcoming.length; i++)
+                              MockRow(
+                                leading: EmojiTile(emoji: categoryNamed(ref, _upcoming[i].category).emoji),
+                                title: _upcoming[i].category,
+                                subtitle: MockSub(_upcoming[i].schedule),
+                                trailing: RowValue(_upcoming[i].next),
+                                divider: i < _upcoming.length - 1,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  BandCard(
+                    title: 'How reminders work',
+                    bodyPadding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                    child: Text(
+                      'On the day a bill is due you get a notification. '
+                      'It comes back every day until you mark the bill '
+                      'paid, which adds the expense for you.',
+                      style: AppText.body.copyWith(color: c.text2),
                     ),
                   ),
                 ],
@@ -447,7 +456,7 @@ void main() {
 
   testWidgets('reminders: Home with bills to pay', (tester) async {
     final db = await open(tester);
-    await pushMock(tester, const MockHome(top: [_BillsCard([_electric, _internet])]));
+    await pushMock(tester, const MockHome(due: true, top: [_BillsCard([_electric, _internet])]));
     await saveBoard(tester, 'reminder_home');
     await closeApp(tester, db);
   }, skip: !mockShotsEnabled);
@@ -457,14 +466,14 @@ void main() {
       tester,
       settings: const AppSettings(mood: Mood.iris, themeMode: AppThemeMode.light),
     );
-    await pushMock(tester, const MockHome(top: [_BillsCard([_electric, _internet])]));
+    await pushMock(tester, const MockHome(due: true, top: [_BillsCard([_electric, _internet])]));
     await saveBoard(tester, 'reminder_home_light');
     await closeApp(tester, db);
   }, skip: !mockShotsEnabled);
 
   testWidgets('reminders: tap a bill (not the pill)', (tester) async {
     final db = await open(tester);
-    await pushMock(tester, const MockHome(top: [_BillsCard([_electric, _internet])]));
+    await pushMock(tester, const MockHome(due: true, top: [_BillsCard([_electric, _internet])]));
     final context = tester.element(find.byType(MockHome));
     showAppSheet<void>(
       context,
@@ -508,7 +517,7 @@ void main() {
       final cat = (await CategoriesRepo(db).all()).firstWhere((c) => c.name == 'Electric Bill').id;
       await ExpensesRepo(db).add(pocketId: pocket, categoryId: cat, amount: 676500, day: 20744);
     });
-    await pushMock(tester, const MockHome(top: [_BillsCard([_internet])]));
+    await pushMock(tester, const MockHome(due: true, top: [_BillsCard([_internet])]));
     final context = tester.element(find.byType(MockHome));
     showToast(
       context,
@@ -522,10 +531,39 @@ void main() {
     await closeApp(tester, db);
   }, skip: !mockShotsEnabled);
 
-  testWidgets('reminders: the list', (tester) async {
-    final db = await open(tester, height: 860);
-    await pushMock(tester, const _ReminderList());
-    await saveBoard(tester, 'reminder_list');
+  testWidgets('reminders: the tab', (tester) async {
+    final db = await open(tester, height: 850);
+    await pushMock(tester, const _ReminderTab());
+    await saveBoard(tester, 'reminder_tab');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
+  testWidgets('reminders: the tab before the first reminder', (tester) async {
+    final db = await open(tester);
+    await pushMock(tester, const _ReminderTab(empty: true));
+    await saveBoard(tester, 'reminder_tab_empty');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
+  testWidgets('bottom bar: the Insights tab asks Charts or Reports', (tester) async {
+    final db = await open(tester);
+    await pushMock(
+      tester,
+      const Stack(
+        children: [
+          MockHome(due: true, top: [_BillsCard([_electric, _internet])]),
+          MockInsightsMenu(),
+        ],
+      ),
+    );
+    await saveBoard(tester, 'nav_insights_menu');
+    await closeApp(tester, db);
+  }, skip: !mockShotsEnabled);
+
+  testWidgets('bottom bar: Charts, opened from Insights', (tester) async {
+    final db = await open(tester);
+    await pushMock(tester, const MockTabs(current: 1, due: true, child: ChartsScreen()));
+    await saveBoard(tester, 'nav_charts');
     await closeApp(tester, db);
   }, skip: !mockShotsEnabled);
 
