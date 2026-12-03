@@ -30,11 +30,13 @@ class HomeMonthNotifier extends Notifier<YearMonth?> {
     return current == null || current == saved.pocketId;
   }
 
-  /// Shows [month] on Home.
-  void show(YearMonth month) => state = month;
+  /// Shows [month] on Home; this month follows the clock again, so Home
+  /// moves on with it at the end of the month.
+  void show(YearMonth month) =>
+      state = month == yearMonthOfDay(ref.read(todayProvider)) ? null : month;
 
   /// Shows the month that holds [day].
-  void showDay(int day) => state = yearMonthOfDay(day);
+  void showDay(int day) => show(yearMonthOfDay(day));
 
   /// Back to the month of today, following the clock (after Delete all).
   void followToday() => state = null;

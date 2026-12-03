@@ -39,10 +39,12 @@ class SpillTheBillsApp extends ConsumerStatefulWidget {
 }
 
 class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
-  /// Runs the daily backup when the app comes back to the screen, and
-  /// brings the bill notifications up to date (a new day changes them).
+  /// Back on the screen: moves "today" on if the day changed while the app
+  /// was away, runs the daily backup, and brings the bill notifications up
+  /// to date (a new day changes them).
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: () {
+      ref.read(dayTickerProvider.notifier).refresh();
       unawaited(ref.read(backupProvider.notifier).maybeAutoBackup());
       unawaited(ref.read(reminderActionsProvider).syncNotifications());
     },

@@ -92,7 +92,8 @@ Future<AppDatabase> sampleDatabase(WidgetTester tester) async {
 }
 
 /// Pumps the whole app (router, theme, providers) on [location] at
-/// 360 x 780 px, DPR 2, with today pinned to 18 Oct 2026 10:18.
+/// 360 x 780 px, DPR 2, with today pinned to 18 Oct 2026 10:18 (or the
+/// given [clock]).
 /// [settings] are the stored settings; [notifications] stands in for the
 /// phone's notifications; [overrides] are added last.
 Future<void> pumpApp(
@@ -102,6 +103,7 @@ Future<void> pumpApp(
   AppSettings settings = const AppSettings(),
   ReminderNotifications notifications = const NoReminderNotifications(),
   List<Override> overrides = const [],
+  Clock? clock,
 }) async {
   tester.view.physicalSize = const Size(720, 1560);
   tester.view.devicePixelRatio = 2;
@@ -119,7 +121,7 @@ Future<void> pumpApp(
         retry: (_, _) => null,
         overrides: [
           databaseProvider.overrideWithValue(db),
-          clockProvider.overrideWithValue(Clock.fixed(mockupNow)),
+          clockProvider.overrideWithValue(clock ?? Clock.fixed(mockupNow)),
           initialSettingsProvider.overrideWithValue(settings),
           fontFallbackProvider.overrideWithValue(const [shotEmojiFamily]),
           routerProvider.overrideWithValue(

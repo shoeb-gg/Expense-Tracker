@@ -11,6 +11,11 @@ class LastSavedExpense extends Notifier<SavedExpense?> {
   SavedExpense? build() => null;
 
   void saved(SavedExpense expense) => state = expense;
+
+  /// Every save counts, even one equal to the last (the same expense saved
+  /// twice still brings Home to its month).
+  @override
+  bool updateShouldNotify(SavedExpense? previous, SavedExpense? next) => true;
 }
 
 final lastSavedExpenseProvider = NotifierProvider<LastSavedExpense, SavedExpense?>(

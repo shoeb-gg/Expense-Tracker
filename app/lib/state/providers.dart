@@ -4,6 +4,7 @@
 /// `ref.watch(dayTotalsProvider((pocketId: 1, from: a, to: b)))`.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,8 +36,44 @@ final databaseProvider = Provider<AppDatabase>(
 /// "Now". Tests pin it: `clockProvider.overrideWithValue(Clock.fixed(mockupNow))`.
 final clockProvider = Provider<Clock>((ref) => const Clock());
 
-/// Today's day number.
-final todayProvider = Provider<int>((ref) => ref.watch(clockProvider).today());
+/// Today's day number. It moves on by itself at midnight, and when the app
+/// comes back to the screen on a later day ([DayTicker.refresh]): Android
+/// keeps an app alive for days.
+final todayProvider = Provider<int>((ref) => ref.watch(dayTickerProvider));
+
+/// Holds today's day number and moves it on at each midnight.
+class DayTicker extends Notifier<int> {
+  Timer? _midnight;
+
+  @override
+  int build() {
+    final clock = ref.watch(clockProvider);
+    ref.onDispose(() => _midnight?.cancel());
+    _wait(clock);
+    return clock.today();
+  }
+
+  /// Reads the clock again; a new day moves everything that shows "today".
+  void refresh() {
+    final clock = ref.read(clockProvider);
+    state = clock.today();
+    _wait(clock);
+  }
+
+  /// Waits for the next midnight (a second past it).
+  void _wait(Clock clock) {
+    _midnight?.cancel();
+    if (!clock.ticks) return;
+    final now = clock.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(
+      next.difference(now) + const Duration(seconds: 1),
+      refresh,
+    );
+  }
+}
+
+final dayTickerProvider = NotifierProvider<DayTicker, int>(DayTicker.new);
 
 /// The app's private documents folder (photos live in `<it>/photos/`).
 final documentsDirProvider = Provider<Future<Directory> Function()>(

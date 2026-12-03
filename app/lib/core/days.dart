@@ -158,6 +158,10 @@ class Clock {
 
   /// Today's day number.
   int today() => dayFromDate(now());
+
+  /// Whether time passes: the phone's clock does; a fixed one does not (so
+  /// nothing waits for its midnight).
+  bool get ticks => true;
 }
 
 class _FixedClock extends Clock {
@@ -167,6 +171,9 @@ class _FixedClock extends Clock {
 
   @override
   DateTime now() => time;
+
+  @override
+  bool get ticks => false;
 }
 
 /// The mockup's "today": Sunday, 18 Oct 2026, 10:18 (local).
