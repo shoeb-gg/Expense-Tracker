@@ -6,7 +6,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". The 
 - **1.0.0** (2026-11-16): the first working app, with the light theme and a permanent signing key.
 - **1.1.0** (2026-11-19): category budgets and the Google Drive backup. The newest release on GitHub until 2.0.0.
 - **1.2.0** (2026-12-02): bill reminders, Occasions, All expenses, the emoji library and the bottom bar with Insights. Installed on the user's phone only, never released.
-- **2.0.0** (2026-12-03): the budget page, groups in the pocket button, the fixes of the app review and the speed review. The user chose 2.0.0 over 1.3.0: "so many new features and improvements were added to the app".
+- **2.0.0** (2026-12-03): the budget page, groups in the pocket button, the fixes of the app review and the speed review. The user chose 2.0.0 over 1.3.0: "so many new features and improvements were added to the app". Released on GitHub the same day.
 - The number after `+` in `pubspec.yaml` (the version code) goes up by one with every version a phone gets; a phone refuses a lower one.
 
 ## Platform
@@ -87,7 +87,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". The 
 
 ## Distribution
 - **During development:** install directly over USB (adb). Free and instant. Always a release build signed with the permanent key, after a Drive backup; a debug build cannot update it.
-- **Releases on GitHub:** `app/tool/release.ps1` builds two APKs with one version code, both signed with the permanent key: a 64-bit file (about 23 MB) and an all-phones file (about 65 MB). The script stops if a file is signed with another key.
+- **Releases on GitHub:** `app/tool/release.ps1` builds two APKs with one version code, both signed with the permanent key: a 64-bit file (about 23 MB) and an all-phones file (about 65 MB). The script stops if a file is signed with another key. The user publishes the release in the browser: the GitHub tool on the development PC is signed in to another account.
 - **Later (optional):** Google Play private/internal testing track for automatic updates. iPhone later needs an Apple Developer account.
 
 ## Internals
