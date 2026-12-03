@@ -17,12 +17,19 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Asked for while the database opens, not before it: the two do not
+  // depend on each other.
+  final chrome = Future.wait([
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+  ]);
 
   final db = AppDatabase();
-  final settings = await AppSettings.load(SettingsStore(db));
-  final backup = BackupState.fromEntries(await SettingsStore(db).load());
+  // The settings table is read once, for the app's settings and for the
+  // backup's.
+  final (settings, entries) = await AppSettings.loadWithEntries(SettingsStore(db));
+  final backup = BackupState.fromEntries(entries);
+  await chrome;
   SystemChrome.setSystemUIOverlayStyle(
     systemBarsStyle(
       settings.mood,

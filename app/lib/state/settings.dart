@@ -254,7 +254,12 @@ class AppSettings {
   /// Loads the stored settings (before runApp). Migrated number styles are
   /// written back and the removed settings' keys are deleted, so a later
   /// choice in Settings is not overruled by an old key.
-  static Future<AppSettings> load(SettingsStore store) async {
+  static Future<AppSettings> load(SettingsStore store) async => (await loadWithEntries(store)).$1;
+
+  /// [load], together with the stored entries it read (as they were before
+  /// any key was migrated): start-up builds the backup's state from the same
+  /// read of the table.
+  static Future<(AppSettings, Map<String, String>)> loadWithEntries(SettingsStore store) async {
     final entries = await store.load();
     final settings = AppSettings.fromEntries(entries);
     final storedStyle = entries[kNumberStyle];
@@ -263,7 +268,7 @@ class AppSettings {
       await store.write(kNumberStyle, settings.numberStyle.name);
     }
     if (legacy) await store.remove(kLegacyThousandsSeparator);
-    return settings;
+    return (settings, entries);
   }
 
   @override

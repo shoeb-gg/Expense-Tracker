@@ -134,27 +134,26 @@ class SpendIndex {
 
 /// Spending of a pocket per day and category (key: pocket id). Shared by
 /// Charts and Calendar.
+///
+/// It reads the whole history of the pocket (thousands of rows after a few
+/// years), so the rows are taken as SQLite hands them over: drift's typed
+/// rows cost ten times as long here.
 final spendIndexProvider =
     StreamProvider.autoDispose.family<SpendIndex, int>((ref, pocketId) {
   final db = ref.watch(databaseProvider);
-  final e = db.expenses;
-  final total = e.amount.sum();
-  final firstId = e.id.min();
-  final query = db.selectOnly(e)
-    ..addColumns([e.day, e.categoryId, total, firstId])
-    ..where(e.pocketId.equals(pocketId))
-    ..groupBy([e.day, e.categoryId])
-    ..orderBy([
-      OrderingTerm.asc(e.day),
-      OrderingTerm.asc(firstId),
-    ]);
+  final query = db.customSelect(
+    'SELECT day, category_id, SUM(amount) AS amount FROM expenses '
+    'WHERE pocket_id = ? GROUP BY day, category_id ORDER BY day, MIN(id)',
+    variables: [Variable.withInt(pocketId)],
+    readsFrom: {db.expenses},
+  );
   return query.watch().map(
         (rows) => SpendIndex([
           for (final r in rows)
             (
-              day: r.read(e.day)!,
-              categoryId: r.read(e.categoryId)!,
-              amount: r.read(total) ?? 0,
+              day: r.data['day'] as int,
+              categoryId: r.data['category_id'] as int,
+              amount: r.data['amount'] as int,
             ),
         ]),
       );

@@ -72,3 +72,12 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scop
 - **Analytics / tracking / crash services:** none. Nothing leaves the phone except the user's own Drive backup.
 - **Internet:** not required. The app works fully offline; the optional Google Drive backup is the only online part.
 - **Testing:** automated unit tests for totals, date grouping and type-to-add parsing; widget tests for key screens. Bug fixes start with a failing test.
+
+## Speed (reviewed 2026-12-03)
+- **On the phone (90 Hz, 830 expenses):** cold start about 0.3 s; scrolling, month swipes and opening Add, Calendar and Charts lose at most a frame or two. The changes below are for a history that keeps growing, and for size.
+- **Backup packing** runs on a thread of its own (`Isolate.run` in `writeBackup`). Every receipt photo is read once; on the screen's thread that held the app still for as long as it took (200 photos: 0.4 s on a PC, longer on a phone).
+- **Charts and Calendar** read a pocket's whole history at once (`spendIndexProvider`) as plain SQL rows. drift's typed rows took ten times as long there (four years of expenses: 194 ms against 18 ms on a PC).
+- **Time zones:** the table of the years around now (`latest_10y`), a quarter of the full one. A test checks it gives every zone the same local times two years ahead.
+- **64-bit APK:** a build for one kind of phone packs only that kind's plugin libraries (`android/app/build.gradle.kts`): 27.2 MB became 23.7 MB. The all-phones build keeps all three kinds.
+- **Start:** the settings table is read once, and the system-bar calls run while the database opens.
+- **Checked and left alone:** lists build only the rows on screen; hidden tabs do no work when data changes (Riverpod pauses them); the month queries use the `(pocket, day)` index and take 2 to 3 ms at 16,000 expenses; an index on the day alone gained nothing.

@@ -64,6 +64,23 @@ android {
             }
         }
     }
+
+    // A build for one kind of phone (`flutter build apk --target-platform
+    // android-arm64`, also what `flutter run` asks for) packs the native
+    // libraries of that kind only. Flutter leaves its own out by itself, but
+    // the plugins' (SQLite, JNI) come for every kind: 3 MB the phone never
+    // loads. The all-phones build names three platforms and keeps them all.
+    val onePhoneKind = mapOf(
+        "android-arm" to "armeabi-v7a",
+        "android-arm64" to "arm64-v8a",
+        "android-x64" to "x86_64",
+    )[project.findProperty("target-platform") as String?]
+    if (onePhoneKind != null && project.findProperty("split-per-abi") != "true") {
+        buildTypes.configureEach {
+            ndk.abiFilters.clear()
+            ndk.abiFilters.add(onePhoneKind)
+        }
+    }
 }
 
 flutter {

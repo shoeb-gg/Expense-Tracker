@@ -11,6 +11,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart' show Variable;
@@ -113,6 +114,9 @@ final RegExp _safeName = RegExp(r'^[A-Za-z0-9_\-]+\.[A-Za-z0-9]+$');
 /// Writes a backup of [db] and the photos in [photosDir] that expenses use
 /// to [target] (a .zip), and returns its manifest. [work] is a scratch
 /// folder for the database snapshot.
+///
+/// The packing (every photo is read and written once) runs on a thread of
+/// its own, so the screen never stands still while it works.
 Future<BackupManifest> writeBackup({
   required AppDatabase db,
   required Directory photosDir,
@@ -126,27 +130,58 @@ Future<BackupManifest> writeBackup({
   // A consistent copy of the live database, written by SQLite itself.
   await db.customStatement('VACUUM INTO ?', [snapshot.path]);
 
-  final expenses = await _count(db, 'expenses');
-  final pockets = await _count(db, 'pockets');
   final names = await db
       .customSelect('SELECT DISTINCT photo_path AS name FROM expenses WHERE photo_path IS NOT NULL')
       .map((r) => r.read<String>('name'))
       .get();
+  return _packOnItsOwnThread((
+    snapshot: snapshot.path,
+    photosDir: photosDir.path,
+    photoNames: names,
+    target: target.path,
+    schema: db.schemaVersion,
+    expenses: await _count(db, 'expenses'),
+    pockets: await _count(db, 'pockets'),
+    now: now,
+  ));
+}
+
+/// What [_pack] needs, in plain values that can go to another thread.
+typedef _PackJob = ({
+  String snapshot,
+  String photosDir,
+  List<String> photoNames,
+  String target,
+  int schema,
+  int expenses,
+  int pockets,
+  DateTime now,
+});
+
+/// A function of its own, so the other thread is handed [job] and nothing
+/// else (not the database).
+Future<BackupManifest> _packOnItsOwnThread(_PackJob job) => Isolate.run(() => _pack(job));
+
+/// Packs the snapshot and the photos that exist into the zip, removes the
+/// snapshot, and returns the manifest.
+Future<BackupManifest> _pack(_PackJob job) async {
+  final snapshot = File(job.snapshot);
   final photos = [
-    for (final name in names)
-      if (_safeName.hasMatch(name) && File(p.join(photosDir.path, name)).existsSync())
-        File(p.join(photosDir.path, name)),
+    for (final name in job.photoNames)
+      if (_safeName.hasMatch(name) && File(p.join(job.photosDir, name)).existsSync())
+        File(p.join(job.photosDir, name)),
   ];
 
   final manifest = BackupManifest(
     format: BackupManifest.currentFormat,
-    schema: db.schemaVersion,
-    createdAt: now,
-    expenses: expenses,
-    pockets: pockets,
+    schema: job.schema,
+    createdAt: job.now,
+    expenses: job.expenses,
+    pockets: job.pockets,
     photos: photos.length,
   );
 
+  final target = File(job.target);
   if (target.existsSync()) await target.delete();
   final zip = ZipFileEncoder()..create(target.path);
   try {

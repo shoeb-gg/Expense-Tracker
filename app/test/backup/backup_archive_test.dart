@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -79,6 +80,35 @@ void main() {
     expect(manifest.schema, db.schemaVersion);
     expect(manifest.format, BackupManifest.currentFormat);
     expect(manifest.createdAt.toUtc(), DateTime.utc(2026, 11, 19, 15, 14));
+  });
+
+  test('packing many photos leaves the screen\'s thread free', () async {
+    // 40 MB of photos: packing them takes a few hundred milliseconds.
+    final home = await personal();
+    final bytes = List<int>.generate(400 * 1024, (i) => i % 251);
+    for (var i = 0; i < 100; i++) {
+      final name = 'r_${1760782680000 + i}_$i.jpg';
+      File(p.join(photos.path, name)).writeAsBytesSync(bytes);
+      await ExpensesRepo(
+        db,
+      ).add(pocketId: home, categoryId: 1, amount: 1000, day: dayOf(2026, 11, 16), photoPath: name);
+    }
+    // What this thread manages to do meanwhile: a timer that should fire
+    // every few milliseconds. While the thread is held, it cannot.
+    var ticks = 0;
+    final timer = Timer.periodic(const Duration(milliseconds: 2), (_) => ticks++);
+    final zip = File(p.join(temp.path, 'big.zip'));
+    final manifest = await writeBackup(
+      db: db,
+      photosDir: photos,
+      work: Directory(p.join(temp.path, 'work')),
+      target: zip,
+      now: DateTime.utc(2026, 11, 19, 15, 14),
+    );
+    timer.cancel();
+    expect(manifest.photos, 100);
+    expect(zip.lengthSync(), greaterThan(40 * 1000 * 1000));
+    expect(ticks, greaterThan(10), reason: 'the thread was held while the photos were packed');
   });
 
   test('restore brings everything back, and keeps this phone\'s backup settings', () async {
