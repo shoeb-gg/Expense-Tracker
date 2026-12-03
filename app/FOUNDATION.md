@@ -190,6 +190,7 @@ no "this month" limit, back or forward (Home, Calendar, Charts, the pop-ups).
 | `showAppSheet<T>(context, {required WidgetBuilder builder})` + `AppSheet({title, message, headerTrailing, children})` + `SheetActionRow({icon, label, onTap, destructive})` | any sheet (Receipt photo) |
 | `showAppPopup<T>(context, {required builder})` + `AppPopupCard({child, padding = 20, width = 312})` | any centred pop-up (Custom range) |
 | `showToast(context, message, {VoidCallback? onUndo, Duration? duration, double bottom = 88})`, `hideToast()` | toast with optional Undo (4 s / 6 s) |
+| `toastOverlay(context)`, `showToastOn(overlay, message, {...})` | a toast after an await that may remove the widget asking (take the overlay first) |
 | `DialogLinkRow({label, actionLabel, onTap})`, `TickBoxRow({label, value, onChanged})`, `OptionRow(...)` | parts |
 
 Pickers read the first day of the week from settings and today from the clock.
@@ -329,7 +330,8 @@ holds (both in `reminders/reminder_notifications.dart`, plain data).
 `purgeExcept(keep)`, `deleteAll()`, `folder()`.
 
 **DataMaintenance** (`maintenanceProvider`): `deleteAllData()` -> new default
-pocket id, `clearCache()` -> bytes freed (cache folder + photos no expense uses),
+pocket id, `clearCache({backupRunning})` -> bytes freed (cache folder + photos no
+expense uses; while a backup or restore runs, its folders and those photos stay),
 `purgeOrphanPhotos()`. `formatBytes(bytes)` ("12.3 MB"). Prefer
 `ref.read(dataActionsProvider)`: `deleteAllData()` (also switches to the new
 pocket), `clearCache()`, `switchPocket(id)`. Write export files to the cache

@@ -50,7 +50,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scop
 - **Where:** a "Spill the Bills backups" folder in the user's own Drive. The app asks only for `drive.file`, so it sees nothing but its own files. Plain HTTPS calls to the Drive v3 API; no Google client library.
 - **When:** once a day when the app opens or comes back (signed in, not yet today, at least one expense, never with Google's screens), plus "Back up now". The newest 10 are kept.
 - **Restore:** download, check (refuses damaged files and backups from a newer app), upgrade an older backup's schema, then copy every table into the live database in one transaction. Settings starting with `backup.` stay as they are on this phone.
-- **Sign-in:** google_sign_in 7 (Credential Manager) for the account, and authorization tokens for `drive.file` by email, so the daily backup needs no UI. Any Google account works; Change account and Sign out are on the backup screen.
+- **Sign-in:** google_sign_in 7 (Credential Manager) for the account, and authorization tokens for `drive.file` by email, so the daily backup needs no UI. Only a missing token means "sign in again"; a Google error is a failed try, and the daily backup tries again later. Any Google account works; Change account and Sign out are on the backup screen.
 - **Google Cloud:** project `spill-the-bills`; an Android OAuth client (package name + the release key's SHA-1) and a Web client used as the server client. Only builds signed with the permanent key can sign in.
 
 ## Import
