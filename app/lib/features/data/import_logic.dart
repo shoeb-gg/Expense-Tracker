@@ -195,7 +195,23 @@ int? _validDay(int y, int m, int d) {
   return dayOf(y, m, d);
 }
 
-int _fullYear(int y) => y < 100 ? 2000 + y : y;
+/// A two-digit year: this century, unless that is more than ten years
+/// ahead ("98" is 1998, "25" is 2025).
+int _fullYear(int y) {
+  if (y >= 100) return y;
+  final full = 2000 + y;
+  return full > DateTime.now().year + 10 ? full - 100 : full;
+}
+
+/// A time of day ("10:15", "22:05:30", "10:15 PM"), which is never the day
+/// or the year of a date.
+final RegExp _timeOfDay = RegExp(
+  r'\b\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s*[ap]\.?m\.?)?(?![\w])',
+  caseSensitive: false,
+);
+
+/// "18th" -> "18", "1st" -> "1".
+final RegExp _ordinal = RegExp(r'(\d)(?:st|nd|rd|th)\b', caseSensitive: false);
 
 /// Reads a date cell. Numeric dates like 05/03/2025 use [order]; ISO dates,
 /// month names, spreadsheet dates and serial numbers need no order.
@@ -215,7 +231,11 @@ int? parseDateCell(ImportCell cell, DateOrder order) {
 }
 
 int? parseDateText(String raw, DateOrder order) {
-  final s = raw.trim();
+  final s = raw
+      .replaceAll(_timeOfDay, ' ')
+      .replaceAllMapped(_ordinal, (m) => m.group(1)!)
+      .trim()
+      .replaceAll(RegExp(r'[\s,]+$'), '');
   if (s.isEmpty) return null;
   final m = _numericDate.firstMatch(s);
   if (m != null) {
@@ -365,11 +385,17 @@ String detectDecimalMark(ImportTable table, int? column) {
 }
 
 /// Keeps digits and the marks between them; drops signs, currency words and
-/// symbols ("Tk. 1,250.00" -> "1,250.00", "(45.50)" -> "45.50").
-String _amountText(String raw) => raw
-    .replaceAll(RegExp(r'[^0-9.,]'), '')
-    .replaceFirst(RegExp(r'^[.,]+'), '')
-    .replaceFirst(RegExp(r'[.,]+$'), '');
+/// symbols ("Tk. 1,250.00" -> "1,250.00", "(45.50)" -> "45.50"). The dot of
+/// an abbreviation ("Tk.", "Rs.") is not a decimal point; a mark before the
+/// cents alone is (".50" -> "0.50", "$.99" -> "0.99").
+String _amountText(String raw) {
+  final t = raw
+      .replaceAll(RegExp(r'(?<=[A-Za-z])\.'), '')
+      .replaceAll(RegExp(r'[^0-9.,]'), '')
+      .replaceFirst(RegExp(r'[.,]+$'), '');
+  if (RegExp(r'^[.,]\d{1,2}$').hasMatch(t)) return '0$t';
+  return t.replaceFirst(RegExp(r'^[.,]+'), '');
+}
 
 /// Reads an amount into minor units (x100). Negative amounts (how banks
 /// write spending) count as positive; zero and unreadable values give null.
@@ -568,12 +594,20 @@ Future<ImportPlan> planImport({
       if (e.day > to) to = e.day;
     }
     final existing = await expenses.listRange(pocketId, from, to);
-    final keys = <String>{
-      for (final e in existing) _key(e.day, e.amount, e.categoryId, e.note),
-    };
+    // How many of each are already there: two equal rows in the file and
+    // one in the app add the second.
+    final have = <String, int>{};
+    for (final e in existing) {
+      final key = _key(e.day, e.amount, e.categoryId, e.note);
+      have[key] = (have[key] ?? 0) + 1;
+    }
     for (final e in readable) {
-      if (e.categoryId != null &&
-          keys.contains(_key(e.day, e.amount, e.categoryId!, e.title))) {
+      final key = e.categoryId == null
+          ? null
+          : _key(e.day, e.amount, e.categoryId!, e.title);
+      final left = key == null ? 0 : have[key] ?? 0;
+      if (left > 0) {
+        have[key!] = left - 1;
         skipped++;
       } else {
         toAdd.add(e);
@@ -589,8 +623,10 @@ Future<ImportPlan> planImport({
   );
 }
 
+/// The same expense: day, amount, category and title, with the title's
+/// spaces evened out as the file's are.
 String _key(int day, int amount, int categoryId, String note) =>
-    '$day|$amount|$categoryId|${note.trim()}';
+    '$day|$amount|$categoryId|${note.trim().replaceAll(RegExp(r'\s+'), ' ')}';
 
 /// What an import added, so Undo can take it back.
 class ImportResult {
@@ -605,8 +641,8 @@ class ImportResult {
 /// Emoji of a category created by an import (the user can change it later).
 const String importedCategoryEmoji = '\u{1F3F7}\u{FE0F}';
 
-/// Saves the plan: creates the new categories, then adds the expenses in
-/// one transaction. New categories get the colours no category has yet, in
+/// Saves the plan in one transaction: creates the new categories, then adds
+/// the expenses (a failure leaves neither). New categories get the colours no category has yet, in
 /// palette order, and then the whole palette in turn
 /// ([CategoryColor.forNew]).
 Future<ImportResult> applyImport({
@@ -614,7 +650,7 @@ Future<ImportResult> applyImport({
   required int pocketId,
   required CategoriesRepo categories,
   required ExpensesRepo expenses,
-}) async {
+}) => expenses.inTransaction(() async {
   final created = <String, int>{};
   final existing = <String, int>{};
   final missing = <String>[];
@@ -626,10 +662,9 @@ Future<ImportResult> applyImport({
       existing[name] = found.id;
     }
   }
-  final colours = CategoryColor.forNew(
-    missing.length,
-    [for (final c in await categories.all()) c.color],
-  );
+  final colours = CategoryColor.forNew(missing.length, [
+    for (final c in await categories.all()) c.color,
+  ]);
   var next = 0;
   for (final name in plan.newCategories) {
     created[name] =
@@ -651,7 +686,7 @@ Future<ImportResult> applyImport({
       ),
   ]);
   return ImportResult(expenseIds: ids, categoryIds: created.values.toList());
-}
+});
 
 /// Takes an import back: removes its expenses and the categories it
 /// created (unless something else now uses them).

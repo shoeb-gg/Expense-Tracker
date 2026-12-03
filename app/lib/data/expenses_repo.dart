@@ -123,7 +123,9 @@ class ExpensesRepo {
     String? photoPath,
   }) {
     final now = _clock.now();
-    return _db.into(_t).insert(
+    return _db
+        .into(_t)
+        .insert(
           ExpensesCompanion.insert(
             pocketId: pocketId,
             categoryId: categoryId,
@@ -139,13 +141,19 @@ class ExpensesRepo {
 
   /// Adds many expenses in one transaction (import). Returns their ids in
   /// order, so the import can be undone with [deleteMany].
+  /// Runs [action] in one transaction: all of its writes, or none.
+  Future<T> inTransaction<T>(Future<T> Function() action) =>
+      _db.transaction(action);
+
   Future<List<int>> addAll(List<ExpenseDraft> drafts) {
     return _db.transaction(() async {
       final now = _clock.now();
       final ids = <int>[];
       for (final d in drafts) {
         ids.add(
-          await _db.into(_t).insert(
+          await _db
+              .into(_t)
+              .insert(
                 ExpensesCompanion.insert(
                   pocketId: d.pocketId,
                   categoryId: d.categoryId,
@@ -254,8 +262,7 @@ class ExpensesRepo {
     int from,
     int to, {
     int? categoryId,
-  }) =>
-      _range(pocketId, from, to, categoryId: categoryId).watch();
+  }) => _range(pocketId, from, to, categoryId: categoryId).watch();
 
   /// Expenses of every pocket and occasion between [from] and [to]
   /// (inclusive), in the order of [watchRange] (All expenses).
@@ -276,8 +283,7 @@ class ExpensesRepo {
     int from,
     int to, {
     int? categoryId,
-  }) =>
-      _range(pocketId, from, to, categoryId: categoryId).get();
+  }) => _range(pocketId, from, to, categoryId: categoryId).get();
 
   Expression<bool> _inRange(int pocketId, int from, int to) =>
       _t.pocketId.equals(pocketId) & _t.day.isBetweenValues(from, to);
@@ -290,10 +296,8 @@ class ExpensesRepo {
       ..where(_inRange(pocketId, from, to))
       ..groupBy([_t.day]);
     return q.watch().map(
-          (rows) => {
-            for (final r in rows) r.read(_t.day)!: r.read(total) ?? 0,
-          },
-        );
+      (rows) => {for (final r in rows) r.read(_t.day)!: r.read(total) ?? 0},
+    );
   }
 
   /// Total per category, biggest first.
@@ -310,15 +314,15 @@ class ExpensesRepo {
       ..groupBy([_t.categoryId])
       ..orderBy([OrderingTerm.desc(total)]);
     return q.watch().map(
-          (rows) => [
-            for (final r in rows)
-              CategoryTotal(
-                categoryId: r.read(_t.categoryId)!,
-                total: r.read(total) ?? 0,
-                count: r.read(n) ?? 0,
-              ),
-          ],
-        );
+      (rows) => [
+        for (final r in rows)
+          CategoryTotal(
+            categoryId: r.read(_t.categoryId)!,
+            total: r.read(total) ?? 0,
+            count: r.read(n) ?? 0,
+          ),
+      ],
+    );
   }
 
   /// Total per calendar month (only months that have expenses), oldest
@@ -388,8 +392,8 @@ class ExpensesRepo {
       ..addColumns([first, last])
       ..where(_t.pocketId.equals(pocketId));
     return q.watchSingle().map(
-          (r) => (first: r.read(first), last: r.read(last)),
-        );
+      (r) => (first: r.read(first), last: r.read(last)),
+    );
   }
 
   /// First and last day with an expense, for every pocket and occasion that
@@ -401,10 +405,11 @@ class ExpensesRepo {
       ..addColumns([_t.pocketId, first, last])
       ..groupBy([_t.pocketId]);
     return q.watch().map(
-          (rows) => {
-            for (final r in rows) r.read(_t.pocketId)!: (first: r.read(first), last: r.read(last)),
-          },
-        );
+      (rows) => {
+        for (final r in rows)
+          r.read(_t.pocketId)!: (first: r.read(first), last: r.read(last)),
+      },
+    );
   }
 
   JoinedSelectStatement<$ExpensesTable, Expense> _countQuery(
@@ -425,9 +430,12 @@ class ExpensesRepo {
   /// Number of expenses in a pocket (optionally in a range).
   Stream<int> watchCount(int pocketId, {int? from, int? to}) {
     final n = _t.id.count();
-    return _countQuery(n, pocketId, from, to)
-        .watchSingle()
-        .map((r) => r.read(n) ?? 0);
+    return _countQuery(
+      n,
+      pocketId,
+      from,
+      to,
+    ).watchSingle().map((r) => r.read(n) ?? 0);
   }
 
   /// Number of expenses in a pocket (optionally in a range), once.
@@ -446,10 +454,10 @@ class ExpensesRepo {
       ..where(_t.day.isBetweenValues(from, to))
       ..groupBy([_t.pocketId]);
     return q.watch().map(
-          (rows) => {
-            for (final r in rows) r.read(_t.pocketId)!: r.read(total) ?? 0,
-          },
-        );
+      (rows) => {
+        for (final r in rows) r.read(_t.pocketId)!: r.read(total) ?? 0,
+      },
+    );
   }
 
   /// Whether an expense with the same date, amount, category and title is

@@ -306,15 +306,8 @@ class YearChart extends ConsumerWidget {
     }
     // With nothing spent, the same placeholder scale as Charts' empty
     // "Over time" chart (0, 250, 500, 750, 1,000).
-    final AxisScale scale = maxV > 0
-        ? axisScale(maxV)
-        : (step: 250, top: 1000);
-    final compact = scale.top >= 10000;
-    String tick(double v) {
-      if (v == 0) return '0';
-      if (compact) return compactAxisLabel(v, fmt);
-      return fmt.group(v.round());
-    }
+    final AxisScale scale = maxV > 0 ? axisScale(maxV) : (step: 250, top: 1000);
+    String tick(double v) => yearAxisLabel(v, top: scale.top, fmt: fmt);
 
     double y(double whole) => padT + plotH - whole / scale.top * plotH;
     final ticks = <double>[
@@ -559,4 +552,18 @@ class _GridPainter extends CustomPainter {
       (old.ticks.isNotEmpty &&
           ticks.isNotEmpty &&
           old.ticks.first != ticks.first);
+}
+
+/// A side label of the year chart ([v] in whole units on a scale up to
+/// [top]): "0", "2,500"; "2.50" for a step of 2.5 (never rounded to "3");
+/// the short form of [compactAxisLabel] once the top reaches 10,000.
+String yearAxisLabel(
+  double v, {
+  required double top,
+  required AmountFormat fmt,
+}) {
+  if (v == 0) return '0';
+  if (top >= 10000) return compactAxisLabel(v, fmt);
+  if (v == v.roundToDouble()) return fmt.group(v.round());
+  return fmt.formatExact((v * 100).round());
 }

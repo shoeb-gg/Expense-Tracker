@@ -42,15 +42,16 @@ class ChartScale {
     final rough = maxV / 4;
     final mag = math.pow(10, (math.log(rough) / math.ln10).floor()).toDouble();
     final f = rough / mag;
-    final step = (f <= 1
+    final step =
+        (f <= 1
             ? 1
             : f <= 2
-                ? 2
-                : f <= 2.5
-                    ? 2.5
-                    : f <= 5
-                        ? 5
-                        : 10) *
+            ? 2
+            : f <= 2.5
+            ? 2.5
+            : f <= 5
+            ? 5
+            : 10) *
         mag;
     var top = (maxV / step).ceil() * step;
     if (maxV > top * 0.86) top += step;
@@ -59,8 +60,8 @@ class ChartScale {
 
   /// The grid values from 0 to [top].
   List<double> get ticks => [
-        for (var i = 0; i * step <= top + 0.001; i++) i * step,
-      ];
+    for (var i = 0; i * step <= top + 0.001; i++) i * step,
+  ];
 
   /// Axis label of [v]: "1,000"; once the top reaches 10,000 the short form
   /// of [compactAxisLabel] ("5K", "1.5M", "1.25B").
@@ -68,7 +69,9 @@ class ChartScale {
     if (v == 0) return '0';
     if (top >= 10000) return compactAxisLabel(v, fmt);
     if (v == v.roundToDouble()) return fmt.formatWhole((v * 100).round());
-    return fmt.format((v * 100).round());
+    // "0.50", "1.50": never rounded to whole units, or the steps would
+    // read "0, 1, 1, 2".
+    return fmt.formatExact((v * 100).round());
   }
 }
 
@@ -394,9 +397,7 @@ class ColumnChart extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: c.tip,
                 borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  cssShadow(y: 6, blur: 16, color: c.shadowSm),
-                ],
+                boxShadow: [cssShadow(y: 6, blur: 16, color: c.shadowSm)],
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -498,8 +499,8 @@ class ColumnChart extends ConsumerWidget {
       final tone = i == hi
           ? colors.hi
           : pinned != null
-              ? colors.dim
-              : colors.soft;
+          ? colors.dim
+          : colors.soft;
       final v = math.max(p.value! / 100, 2 * unit);
       // Like CSS, corners never round more than the column is tall, so a
       // tiny amount is a flat 2 px pill rather than a bump.
@@ -518,12 +519,7 @@ class ColumnChart extends ConsumerWidget {
               ),
               borderSide: BorderSide(color: tone, width: 1.5),
             )
-          : BarChartRodData(
-              toY: v,
-              width: bw,
-              color: tone,
-              borderRadius: top,
-            );
+          : BarChartRodData(toY: v, width: bw, color: tone, borderRadius: top);
     }
     return BarChartGroupData(x: i, barRods: [rod]);
   }
@@ -621,7 +617,10 @@ class _DashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashPainter old) =>
-      old.y != y || old.left != left || old.right != right || old.color != color;
+      old.y != y ||
+      old.left != left ||
+      old.right != right ||
+      old.color != color;
 }
 
 bool _sameList(List<double> a, List<double> b) {

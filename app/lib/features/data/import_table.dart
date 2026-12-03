@@ -5,6 +5,7 @@ import 'package:csv/csv.dart' as csvlib;
 import 'package:excel/excel.dart' as xl;
 
 import '../../core/days.dart';
+import 'import_logic.dart' show DateOrder, parseDateText;
 
 /// One cell of an imported file, typed at the boundary so the rest of the
 /// import never touches the packages' untyped values.
@@ -180,14 +181,48 @@ ImportTable tableFromGrid(
 
 final RegExp _dataLike = RegExp(r'^[\d\s.,/:\-()+]+$');
 
+/// A cell of data rather than a column name: a number, or a date ("Oct 18
+/// 2026" too, so a file without a header row keeps its first expense).
 bool _looksLikeData(ImportCell cell) => switch (cell) {
   NumberCell() || DateCell() => true,
   TextCell(:final text) =>
-    _dataLike.hasMatch(text.trim()) && text.contains(RegExp(r'\d')),
+    (_dataLike.hasMatch(text.trim()) && text.contains(RegExp(r'\d'))) ||
+        parseDateText(text, DateOrder.dayFirst) != null ||
+        parseDateText(text, DateOrder.monthFirst) != null,
 };
 
+/// The text of a CSV: UTF-8, or UTF-16 with its byte-order mark, or else
+/// Windows-1252 (what Excel's "CSV (Comma delimited)" writes).
+String decodeCsvText(Uint8List bytes) {
+  if (bytes.length >= 2 &&
+      ((bytes[0] == 0xFF && bytes[1] == 0xFE) ||
+          (bytes[0] == 0xFE && bytes[1] == 0xFF))) {
+    final little = bytes[0] == 0xFF;
+    final units = <int>[
+      for (var i = 2; i + 1 < bytes.length; i += 2)
+        little ? bytes[i] | bytes[i + 1] << 8 : bytes[i] << 8 | bytes[i + 1],
+    ];
+    return String.fromCharCodes(units);
+  }
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    return String.fromCharCodes([
+      for (final b in bytes) b >= 0x80 && b < 0xA0 ? _cp1252[b - 0x80] : b,
+    ]);
+  }
+}
+
+/// Windows-1252 0x80-0x9F (the rest is Latin-1); unused ones stay as they are.
+const List<int> _cp1252 = [
+  0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, //
+  0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
+  0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+  0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178,
+];
+
 List<List<ImportCell>> _readCsv(Uint8List bytes) {
-  var text = utf8.decode(bytes, allowMalformed: true);
+  var text = decodeCsvText(bytes);
   if (text.startsWith('﻿')) text = text.substring(1);
   if (text.trim().isEmpty) throw const ImportFileError('This file is empty.');
   final List<List<Object?>> raw;

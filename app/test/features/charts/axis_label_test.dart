@@ -5,6 +5,7 @@ import 'package:spill_the_bills/core/format.dart';
 import 'package:spill_the_bills/data/expenses_repo.dart';
 import 'package:spill_the_bills/data/pockets_repo.dart';
 import 'package:spill_the_bills/features/charts/column_chart.dart';
+import 'package:spill_the_bills/features/reports/year_chart.dart';
 import 'package:spill_the_bills/router.dart';
 
 import '../../support/shots.dart';
@@ -15,6 +16,21 @@ import '../../support/test_db.dart';
 /// Charts "1250M").
 void main() {
   const fmt = AmountFormat();
+
+  test('small scales keep their cents, even with "Show decimals" off', () {
+    const whole = AmountFormat(showDecimals: false);
+    final small = ChartScale.fit(2);
+    expect(small.step, 0.5);
+    expect([for (final v in small.ticks) small.label(v, whole)], ['0', '0.50', '1', '1.50', '2', '2.50']);
+    // Reports' year chart: a top month of 7 gives steps of 2.5.
+    expect(
+      [
+        for (final v in [0.0, 2.5, 5.0, 7.5]) yearAxisLabel(v, top: 10, fmt: whole),
+      ],
+      ['0', '2.50', '5', '7.50'],
+    );
+    expect(yearAxisLabel(5000, top: 10000, fmt: whole), '5K');
+  });
 
   test('the shared short form', () {
     expect(compactAxisLabel(0, fmt), '0');
@@ -42,9 +58,7 @@ void main() {
       await ExpensesRepo(db).add(pocketId: pocket, categoryId: 1, amount: 99999999900, day: dayOf(2026, 10, 18));
     });
     await pumpApp(tester, db: db, location: Routes.reports);
-    final texts = [
-      for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? '',
-    ];
+    final texts = [for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? ''];
     expect(texts.where((t) => RegExp(r'^\d+000K$').hasMatch(t)), isEmpty);
     expect(texts, contains('1B'));
     await closeApp(tester, db);

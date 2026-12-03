@@ -53,6 +53,37 @@ int? _linkedPocket(BuildContext context) {
   );
 }
 
+/// The days of [preset] on [today], given the pocket's first and last
+/// expense ([span]). This month and this year run to today, or on to the
+/// last expense still to come in them (Home counts those too); Everything
+/// runs from the first expense to the last.
+({int from, int to}) exportRange(ExportPreset preset, int today, DaySpan span) {
+  int upTo(int end) {
+    final last = span.last;
+    if (last == null || last <= today) return today;
+    return last < end ? last : end;
+  }
+
+  switch (preset) {
+    case ExportPreset.month:
+      final ym = yearMonthOfDay(today);
+      return (
+        from: monthStartOfDay(today),
+        to: upTo(monthEnd(ym.year, ym.month)),
+      );
+    case ExportPreset.year:
+      final year = yearOfDay(today);
+      return (from: yearStart(year), to: upTo(dayOf(year, 12, 31)));
+    case ExportPreset.all:
+      final first = span.first ?? today;
+      final last = span.last ?? today;
+      return (
+        from: first < today ? first : today,
+        to: last > today ? last : today,
+      );
+  }
+}
+
 class _ExportScreenState extends ConsumerState<ExportScreen> {
   ExportPreset? _preset = ExportPreset.month;
   int? _from;
@@ -61,21 +92,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   bool _busy = false;
 
   ({int from, int to}) _range(int today, DaySpan span) {
-    switch (_preset) {
-      case ExportPreset.month:
-        return (from: monthStartOfDay(today), to: today);
-      case ExportPreset.year:
-        return (from: yearStart(yearOfDay(today)), to: today);
-      case ExportPreset.all:
-        final first = span.first ?? today;
-        final last = span.last ?? today;
-        return (
-          from: first < today ? first : today,
-          to: last > today ? last : today,
-        );
-      case null:
-        return (from: _from ?? today, to: _to ?? today);
-    }
+    final preset = _preset;
+    if (preset == null) return (from: _from ?? today, to: _to ?? today);
+    return exportRange(preset, today, span);
   }
 
   Future<void> _pick({
