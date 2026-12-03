@@ -123,7 +123,7 @@ class BackupService {
       for (final old in files.skip(keep)) {
         await drive.delete(old.id);
       }
-    } on DriveException {
+    } on Object {
       // The backup itself is safe; old ones go next time.
     }
   }

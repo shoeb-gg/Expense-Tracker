@@ -72,13 +72,16 @@ void payReminder(BuildContext context, Reminder reminder) {
 /// Skips [reminder] this time (it comes back the next time), with Undo.
 Future<void> skipReminder(BuildContext context, WidgetRef ref, Reminder reminder) async {
   final actions = ref.read(reminderActionsProvider);
-  final before = await actions.markDone(reminder.id);
-  if (before == null || !context.mounted) return;
-  final next = (await ref.read(remindersRepoProvider).get(reminder.id))?.nextDue;
-  if (!context.mounted) return;
+  final repo = ref.read(remindersRepoProvider);
   final today = ref.read(todayProvider);
-  showToast(
-    context,
+  // Skipping the last bill due removes its row (and this context) while
+  // the skip finishes; the toast goes on the overlay, which stays.
+  final overlay = toastOverlay(context);
+  final before = await actions.markDone(reminder.id);
+  if (before == null) return;
+  final next = (await repo.get(reminder.id))?.nextDue;
+  showToastOn(
+    overlay,
     '${reminder.name} skipped',
     detail: next == null ? null : 'Next reminder: ${nextLabel(next, today)}',
     onUndo: () => unawaited(actions.undoDone(before)),

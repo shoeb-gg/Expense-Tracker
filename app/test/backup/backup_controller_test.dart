@@ -208,6 +208,60 @@ void main() {
     expect(kept.first, DateTime.utc(2026, 11, 19, 15).add(const Duration(days: 3)));
   });
 
+  test('a backup that went up is a success even when tidying the old ones fails', () async {
+    await addExpense();
+    // Drive answers the "list the folder" call (done after the upload, to
+    // remove old backups) with something that is not JSON.
+    final client = MockClient((r) async {
+      if (r.method == 'GET' && (r.url.queryParameters['q'] ?? '').contains('in parents')) {
+        return http.Response('<html>busy</html>', 200);
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await drive.client.send(copy));
+    });
+    final c = container(initial: signedIn, client: client);
+    expect(await c.read(backupProvider.notifier).backUpNow(), isNull);
+    expect(drive.files, hasLength(1));
+    expect(c.read(backupProvider).lastBackupAt, now);
+    expect(c.read(backupProvider).lastError, isNull);
+  });
+
+  test('a restore does not start while a backup runs', () async {
+    await addExpense();
+    final c = container(initial: signedIn);
+    await c.read(backupProvider.notifier).backUpNow();
+    final backups = await c.read(backupProvider.notifier).listBackups();
+    final running = c.read(backupProvider.notifier).backUpNow();
+    expect(c.read(backupProvider).task, BackupTask.backingUp);
+    Object? error;
+    try {
+      await c.read(backupProvider.notifier).restore(backups.single);
+    } on Object catch (e) {
+      error = e;
+    }
+    expect(error, isNotNull);
+    expect(backupErrorText(error!), 'A backup is running. Try again in a moment.');
+    expect(c.read(backupProvider).task, BackupTask.backingUp, reason: 'the backup still shows as running');
+    expect(await running, isNull);
+    expect(drive.files, hasLength(2));
+  });
+
+  test("Clear cache leaves a running backup's files alone", () async {
+    final c = container(initial: const BackupState(email: 'me@example.com', task: BackupTask.restoring));
+    final cache = await c.read(cacheDirProvider)();
+    final work = Directory(p.join(cache.path, 'restore_123'))..createSync();
+    File(p.join(work.path, 'backup.zip')).writeAsBytesSync(List.filled(10, 1));
+    final photos = await c.read(photoStoreProvider).folder();
+    File(p.join(photos.path, 'just_restored.jpg')).writeAsBytesSync(List.filled(10, 1));
+    File(p.join(cache.path, 'old_export.csv')).writeAsBytesSync(List.filled(10, 1));
+    await c.read(dataActionsProvider).clearCache();
+    expect(File(p.join(work.path, 'backup.zip')).existsSync(), isTrue);
+    expect(File(p.join(photos.path, 'just_restored.jpg')).existsSync(), isTrue);
+    expect(File(p.join(cache.path, 'old_export.csv')).existsSync(), isFalse);
+  });
+
   test('restore replaces the data and the settings, keeps this phone\'s account', () async {
     await addExpense(amount: 63000);
     await SettingsStore(db).write('mood', 'iris');

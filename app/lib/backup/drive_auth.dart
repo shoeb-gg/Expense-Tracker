@@ -86,7 +86,9 @@ class GoogleDriveAuth implements DriveAuth {
       return data?.accessToken;
     } on GoogleSignInException catch (e) {
       if (_cancelled(e) && interactive) throw const BackupCancelled();
-      if (!interactive) return null;
+      // Without the screens, "sign in again" is no token (above). An error
+      // is a passing one (no network, Play services busy): the daily backup
+      // tries again later instead of stopping until the user signs in.
       throw BackupSignInFailed(e.description ?? e.code.name);
     }
   }

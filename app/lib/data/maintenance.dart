@@ -3,6 +3,8 @@ library;
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'db.dart';
 import 'expenses_repo.dart';
 import 'photo_store.dart';
@@ -46,11 +48,16 @@ class DataMaintenance {
   /// (small copies of picked photos, old export files) and receipt photos no
   /// expense refers to any more. Every expense and its photo stay.
   /// Returns the bytes freed.
-  Future<int> clearCache() async {
+  ///
+  /// While a backup or restore runs ([backupRunning]) its working folders
+  /// stay, and so do photos no expense refers to yet (a restore brings the
+  /// photos in before the expenses).
+  Future<int> clearCache({bool backupRunning = false}) async {
     var freed = 0;
     final dir = await _cacheDir();
     if (dir.existsSync()) {
       for (final entity in dir.listSync()) {
+        if (backupRunning && _isBackupWork(entity)) continue;
         try {
           if (entity is File) {
             freed += entity.lengthSync();
@@ -64,9 +71,15 @@ class DataMaintenance {
         }
       }
     }
-    freed += await purgeOrphanPhotos();
+    if (!backupRunning) freed += await purgeOrphanPhotos();
     return freed;
   }
+
+  /// A backup's working folder in the cache ("backup_<time>",
+  /// "restore_<time>", see `BackupService`).
+  static bool _isBackupWork(FileSystemEntity entity) =>
+      entity is Directory &&
+      RegExp(r'^(backup|restore)_\d+$').hasMatch(p.basename(entity.path));
 
   /// Deletes receipt photos that no expense refers to (left behind by
   /// deleted expenses once Undo is no longer possible). Returns bytes freed.

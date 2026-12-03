@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'reminders/reminder_notifications.dart';
 import 'router.dart';
 import 'state/backup.dart';
+import 'state/leave_guard.dart';
 import 'state/providers.dart';
 import 'state/reminders.dart';
 import 'theme/app_theme.dart';
@@ -55,24 +56,25 @@ class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
   /// that opened the app, and every one while it runs.
   Future<void> _startReminders() async {
     final notifications = ref.read(reminderNotificationsProvider);
-    _reminderTaps = notifications.taps.listen(_onReminderTap);
+    _reminderTaps = notifications.taps.listen((tap) => unawaited(_onReminderTap(tap)));
     await ref.read(reminderActionsProvider).syncNotifications();
     final tap = await notifications.launchTap();
-    if (tap != null && mounted) _onReminderTap(tap);
+    if (tap != null && mounted) await _onReminderTap(tap);
   }
 
   /// A notification was tapped: the Reminders tab, then what its button
   /// asked for ("Paid" opens Add expense filled in; "Skip this time" skips).
-  void _onReminderTap(ReminderTap tap) {
+  /// An expense being added or edited asks "Discard?" first; "Keep
+  /// editing" stays there (a skip is still done).
+  Future<void> _onReminderTap(ReminderTap tap) async {
+    if (tap.action == ReminderTapAction.skip) {
+      unawaited(ref.read(reminderActionsProvider).markDone(tap.reminderId));
+    }
+    if (!await ref.read(leaveGuardProvider).mayLeave() || !mounted) return;
     final router = ref.read(routerProvider);
     router.go(Routes.reminders);
-    switch (tap.action) {
-      case ReminderTapAction.paid:
-        unawaited(router.push(Routes.add(reminder: tap.reminderId)));
-      case ReminderTapAction.skip:
-        unawaited(ref.read(reminderActionsProvider).markDone(tap.reminderId));
-      case ReminderTapAction.open:
-        break;
+    if (tap.action == ReminderTapAction.paid) {
+      unawaited(router.push(Routes.add(reminder: tap.reminderId)));
     }
   }
 

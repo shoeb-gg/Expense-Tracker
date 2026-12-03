@@ -29,9 +29,33 @@ void showToast(
   double bottom = 88,
   String? detail,
   Widget? leading,
+}) => showToastOn(
+  toastOverlay(context),
+  message,
+  onUndo: onUndo,
+  duration: duration,
+  bottom: bottom,
+  detail: detail,
+  leading: leading,
+);
+
+/// Where toasts go. Take it before an await when the widget asking may be
+/// gone by then (a row that its own action removes), then [showToastOn].
+OverlayState toastOverlay(BuildContext context) =>
+    Overlay.of(context, rootOverlay: true);
+
+/// [showToast] on an [overlay] taken earlier with [toastOverlay].
+void showToastOn(
+  OverlayState overlay,
+  String message, {
+  VoidCallback? onUndo,
+  Duration? duration,
+  double bottom = 88,
+  String? detail,
+  Widget? leading,
 }) {
   hideToast();
-  final overlay = Overlay.of(context, rootOverlay: true);
+  if (!overlay.mounted) return;
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (ctx) => _ToastView(

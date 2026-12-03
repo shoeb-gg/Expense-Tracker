@@ -20,6 +20,7 @@ import '../data/maintenance.dart';
 import '../data/photo_store.dart';
 import '../data/pockets_repo.dart';
 import '../data/settings_store.dart';
+import 'backup.dart';
 import 'settings.dart';
 
 export '../data/expenses_repo.dart' show CategoryTotal, DaySpan, MonthTotal;
@@ -153,7 +154,10 @@ class DataActions {
   }
 
   /// Clear cache; returns bytes freed (see `formatBytes`).
-  Future<int> clearCache() => _ref.read(maintenanceProvider).clearCache();
+  /// While a backup or restore runs, its files stay.
+  Future<int> clearCache() => _ref
+      .read(maintenanceProvider)
+      .clearCache(backupRunning: _ref.read(backupProvider).busy);
 
   /// Switches to another pocket.
   Future<void> switchPocket(int pocketId) =>

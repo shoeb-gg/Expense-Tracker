@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spill_the_bills/core/days.dart';
@@ -16,6 +18,7 @@ import 'package:spill_the_bills/features/reminders/reminders_screen.dart';
 import 'package:spill_the_bills/reminders/reminder_notifications.dart';
 import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/providers.dart';
+import 'package:spill_the_bills/state/reminders.dart';
 import 'package:spill_the_bills/widgets/kit.dart';
 
 import '../../support/add_support.dart';
@@ -45,6 +48,31 @@ Reminder _bill({
   nextDue: nextDue,
   createdAt: DateTime(2026, 10, 1),
 );
+
+/// The reminders, with [get] (outside [markDone]) held until [gate] opens
+/// (when there is one).
+class _SlowReminders extends RemindersRepo {
+  _SlowReminders(super.db) : super(clock: Clock.fixed(mockupNow));
+
+  Completer<void>? gate;
+  bool _marking = false;
+
+  @override
+  Future<Reminder?> markDone(int id) async {
+    _marking = true;
+    try {
+      return await super.markDone(id);
+    } finally {
+      _marking = false;
+    }
+  }
+
+  @override
+  Future<Reminder?> get(int id) async {
+    if (!_marking) await gate?.future;
+    return super.get(id);
+  }
+}
 
 /// The phone as a sync sees it: what waits for its time, and what is on
 /// screen.
@@ -452,6 +480,40 @@ void main() {
     });
   });
 
+  testWidgets('skipping the last bill due still says so, with Undo', (tester) async {
+    // The row goes (nothing is due any more) while the skip is still
+    // finishing: the toast must not go with it (review of 2026-12-03).
+    final db = await sampleDatabase(tester);
+    final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
+    final repo = _SlowReminders(db);
+    await pumpApp(
+      tester,
+      db: db,
+      location: Routes.reminders,
+      overrides: [remindersRepoProvider.overrideWithValue(repo)],
+    );
+    await tester.runAsync(() => RemindersRepo(db).markDone(ids['Internet Bill']!));
+    await settleFor(tester);
+    expect(find.text('1 to pay'), findsOneWidget);
+
+    repo.gate = Completer<void>();
+    await tester.tap(find.text('Electric Bill'));
+    await settle(tester);
+    await tester.tap(find.text('Skip this time'));
+    for (var i = 0; i < 20 && find.text('Due now').evaluate().isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Due now'), findsNothing, reason: 'the row has gone');
+    repo.gate!.complete();
+    await settleFor(tester);
+    expect(find.text('Electric Bill skipped'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settleFor(tester);
+    expect(find.text('1 to pay'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
   group('Home', () {
     testWidgets('shows Bills to pay on this month of the bill\'s pocket only', (tester) async {
       final db = await sampleDatabase(tester);
@@ -661,6 +723,44 @@ void main() {
       await settleFor(tester);
       final r = await tester.runAsync(() => RemindersRepo(db).get(ids['Internet Bill']!));
       expect(r!.nextDue, dayOf(2026, 11, 15));
+      await closeApp(tester, db);
+    });
+
+    testWidgets('an expense being added is not lost without asking', (tester) async {
+      // Review of 2026-12-03: the tap went to Reminders at once, and what
+      // was typed on Add expense was gone.
+      final db = await sampleDatabase(tester);
+      final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
+      final phone = FakeReminderNotifications();
+      await pumpApp(tester, db: db, notifications: phone);
+      await tester.tap(find.bySemanticsLabel('Add expense'));
+      await settle(tester);
+      await tester.tap(find.text('Snacks'));
+      await settle(tester);
+      for (final k in ['4', '5']) {
+        await tester.tap(find.text(k).last);
+        await tester.pump();
+      }
+      await settle(tester);
+
+      phone.tap(ids['Electric Bill']!, ReminderTapAction.open);
+      await settleFor(tester);
+      expect(find.text('Discard this expense?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await settleFor(tester);
+      expect(find.byType(AddScreen), findsOneWidget);
+      expect(find.byType(RemindersScreen), findsNothing);
+      expect(find.text('45'), findsWidgets, reason: 'what was typed is still there');
+
+      // Skip from the notification still skips, whatever the answer.
+      phone.tap(ids['Internet Bill']!, ReminderTapAction.skip);
+      await settleFor(tester);
+      final r = await tester.runAsync(() => RemindersRepo(db).get(ids['Internet Bill']!));
+      expect(r!.nextDue, dayOf(2026, 11, 15));
+      await tester.tap(find.text('Discard'));
+      await settleFor(tester);
+      expect(find.byType(AddScreen), findsNothing);
+      expect(find.byType(RemindersScreen), findsOneWidget);
       await closeApp(tester, db);
     });
 

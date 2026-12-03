@@ -15,6 +15,7 @@ import '../../data/db.dart';
 import '../../data/photo_store.dart';
 import '../../router.dart';
 import '../../state/budgets.dart';
+import '../../state/leave_guard.dart';
 import '../../state/occasions.dart';
 import '../../state/pocket_line.dart';
 import '../../state/providers.dart';
@@ -110,6 +111,10 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
   final Set<String> _newPhotos = {};
   PhotoStore? _store;
 
+  /// Asks "Discard?" when the app is taken elsewhere (a tap on a bill's
+  /// notification) while something here is unsaved.
+  late final LeaveGuard _guard = ref.read(leaveGuardProvider);
+
   bool get _isEdit => widget.expenseId != null;
 
   @override
@@ -124,6 +129,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     ]).animate(_flash);
     _noteFocus.addListener(_onNoteFocus);
     _note.addListener(_onNoteChanged);
+    _guard.ask = _mayLeave;
     _day = widget.day ?? ref.read(todayProvider);
     _pocketId = widget.pocketId;
     if (_isEdit) {
@@ -180,6 +186,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
 
   @override
   void dispose() {
+    if (_guard.ask == _mayLeave) _guard.ask = null;
     final store = _store;
     if (store != null) {
       final keep = _saved ? _photo : null;
@@ -882,11 +889,23 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
       _leave();
       return;
     }
-    if (_asking) return;
+    if (await _askDiscard() && mounted) _leave();
+  }
+
+  /// The app is taken elsewhere: true when nothing is lost, or the user
+  /// chose Discard (see [LeaveGuard]).
+  Future<bool> _mayLeave() async {
+    if (!mounted || _saved || !_dirty) return true;
+    _dropFocus();
+    return _askDiscard();
+  }
+
+  /// "Discard?"; true when the user chose Discard.
+  Future<bool> _askDiscard() async {
+    if (_asking) return false;
     _asking = true;
-    final bool discard;
     try {
-      discard = await showAppDialog(
+      return await showAppDialog(
         context,
         title: _isEdit ? 'Discard changes?' : 'Discard this expense?',
         quietLine: 'What you entered will be lost.',
@@ -897,7 +916,6 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
     } finally {
       _asking = false;
     }
-    if (discard && mounted) _leave();
   }
 
   /// Closes the screen without asking.

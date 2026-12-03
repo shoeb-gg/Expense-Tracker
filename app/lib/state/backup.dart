@@ -131,8 +131,14 @@ final driveHttpProvider = Provider<http.Client>((ref) {
 
 final backupProvider = NotifierProvider<BackupController, BackupState>(BackupController.new);
 
+/// Another backup task is running.
+class BackupBusy implements Exception {
+  const BackupBusy();
+}
+
 /// Words for a failed backup or restore.
 String backupErrorText(Object error) => switch (error) {
+  BackupBusy() => 'A backup is running. Try again in a moment.',
   DriveException(offline: true) => 'No internet connection.',
   DriveException(unauthorized: true) => 'Google asked to sign in again.',
   DriveException(:final statusCode) => 'Google Drive did not accept it (error $statusCode).',
@@ -301,6 +307,8 @@ class BackupController extends Notifier<BackupState> {
   Future<BackupManifest> restore(BackupInfo backup) async {
     final email = state.email;
     if (email == null) throw StateError('Not signed in');
+    // The daily backup may have started while the restore list was open.
+    if (state.busy) throw const BackupBusy();
     state = state.copyWith(task: () => BackupTask.restoring);
     try {
       final manifest = await _service(email, interactive: true).restore(backup);

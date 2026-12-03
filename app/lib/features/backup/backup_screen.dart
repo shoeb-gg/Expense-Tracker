@@ -56,18 +56,26 @@ class BackupScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(backupProvider);
-    return s.signedIn ? _SignedIn(state: s) : _SignedOut(state: s);
+    // Signing in or out swaps the page; what happened is said from this
+    // screen, which stays.
+    final host = (context: context, ref: ref);
+    return s.signedIn ? _SignedIn(state: s, host: host) : _SignedOut(state: s, host: host);
   }
 }
 
+/// The Backup screen's own context and ref: still there after the page
+/// swaps on sign-in or sign-out.
+typedef _Host = ({BuildContext context, WidgetRef ref});
+
 /// Before sign-in: what the backup does, and the sign-in button.
-class _SignedOut extends ConsumerWidget {
-  const _SignedOut({required this.state});
+class _SignedOut extends StatelessWidget {
+  const _SignedOut({required this.state, required this.host});
 
   final BackupState state;
+  final _Host host;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
     final busy = state.task == BackupTask.signingIn;
     return DataPage(
@@ -75,7 +83,7 @@ class _SignedOut extends ConsumerWidget {
       dock: DataDock(
         label: busy ? 'Signing in…' : 'Sign in with Google',
         hint: 'You choose the Google account next.',
-        onPressed: state.busy ? null : () => unawaited(signInToBackup(context, ref)),
+        onPressed: state.busy ? null : () => unawaited(signInToBackup(host.context, host.ref)),
       ),
       children: [
         _Intro(
@@ -120,9 +128,10 @@ const List<(String, String)> _how = [
 
 /// After sign-in: the last backup, restore, sign out, and "Back up now".
 class _SignedIn extends ConsumerWidget {
-  const _SignedIn({required this.state});
+  const _SignedIn({required this.state, required this.host});
 
   final BackupState state;
+  final _Host host;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -144,7 +153,7 @@ class _SignedIn extends ConsumerWidget {
         onPressed: state.busy
             ? null
             : state.needsSignIn
-            ? () => unawaited(signInToBackup(context, ref))
+            ? () => unawaited(signInToBackup(host.context, host.ref))
             : () => unawaited(_backUpNow(context, ref)),
       ),
       children: [
@@ -222,7 +231,7 @@ class _SignedIn extends ConsumerWidget {
                   trailing: state.task == BackupTask.signingIn ? const _Spinner() : const ValueChevron(),
                   divider: false,
                   wrap: true,
-                  onTap: state.busy ? null : () => unawaited(signInToBackup(context, ref, change: true)),
+                  onTap: state.busy ? null : () => unawaited(signInToBackup(host.context, host.ref, change: true)),
                 ),
               ),
               ListRow(
@@ -230,7 +239,7 @@ class _SignedIn extends ConsumerWidget {
                 subtitle: 'Stops the daily backup. Your backups stay in Google Drive.',
                 divider: false,
                 wrap: true,
-                onTap: state.busy ? null : () => unawaited(_signOut(context, ref)),
+                onTap: state.busy ? null : () => unawaited(_signOut(host.context, host.ref)),
               ),
             ],
           ),
