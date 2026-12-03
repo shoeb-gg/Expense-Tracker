@@ -33,6 +33,8 @@ CSS px on a 360 px phone = Flutter logical px).
 | Debug APK | `flutter build apk --debug` |
 | Release APK + icon check | `dart run tool/check_release_icons.dart` (builds `flutter build apk --release`, then checks it) |
 | Regenerate the icon font | `dart run tool/icon_font.dart` (after editing `lib/theme/symbols.dart`) |
+| The phone's build | `flutter build apk --release --target-platform android-arm64` (64-bit only, about 24 MB; `android/app/build.gradle.kts` leaves the other kinds' plugin libraries out of a one-platform build) |
+| Both release APKs | `pwsh tool/release.ps1` (64-bit and all-phones, in `build/release/`; stops unless both are signed with the permanent key) |
 
 `--force-jit` is required: without it build_runner tries an AOT compile that
 fails because some plugins (jni, objective_c) use build hooks.
@@ -53,7 +55,8 @@ lib/
   reminders/           reminder_notifications.dart: what to schedule, and the phone's
                        notifications (flutter_local_notifications)
   state/               providers.dart (all providers), settings.dart, budgets.dart,
-                       backup.dart (BackupController), reminders.dart, occasions.dart
+                       backup.dart (BackupController), reminders.dart, occasions.dart,
+                       leave_guard.dart (LeaveGuard: unsaved work asks before it is left)
   theme/               tokens.dart (AppColors), text.dart (AppText), app_theme.dart,
                        symbols.dart (Symbols: every icon the app uses)
   widgets/             shared UI kit; import 'widgets/kit.dart' for all of it
@@ -69,6 +72,7 @@ lib/
                        Add and Edit expense)
 test/
   core/ data/ app/ widgets/   unit and widget tests
+  backup/ reminders/ state/ theme/ features/<area>/   the same, by area
   shots/               screenshot tests (tag: shots)
   support/             test_db.dart, sample_data.dart, shots.dart, sqlite.dart
   tool/                icon_font_test.dart (the icon font survives tree shaking)
@@ -76,6 +80,7 @@ tool/
   get_sqlite_dll.ps1
   icon_font.dart             regenerates assets/fonts/MaterialSymbolsRounded.ttf
   check_release_icons.dart   release build + icon check
+  release.ps1                both release APKs, signed and checked
   src/ttf.dart               font reading/checking shared by the two above
 ```
 
@@ -86,7 +91,11 @@ tool/
   are **inclusive** `from..to`. Never store `DateTime` for a date.
 - **Amount** = `int` minor units (amount x 100). `12.50` is `1250`.
 - **Today** = `ref.watch(todayProvider)` (never `DateTime.now()` in UI; tests
-  pin the clock to 18 Oct 2026 10:18 with `Clock.fixed(mockupNow)`).
+  pin the clock to 18 Oct 2026 10:18 with `Clock.fixed(mockupNow)`). It moves
+  on at midnight and when the app comes back to the screen
+  (`dayTickerProvider`), so never copy it into a field at start. A screen
+  that follows "this month" keeps its month as `null` until the user picks
+  one (Home, All expenses).
 - Text colour defaults to `colors.text`. Letter spacing defaults to 0 (CSS).
 - Icons: `Symbols.<name>_rounded` from `lib/theme/symbols.dart` (never import
   `package:material_symbols_icons` in lib/; see "Icon font" below).
@@ -388,7 +397,7 @@ Text(total.value == null ? '' : fmt.format(total.value!));
 | Field (default) | Setter | Board wording |
 |---|---|---|
 | `mood` (aqua) | `setMood(Mood)` | Color theme: Aqua, Coral, Iris |
-| `themeMode` (dark) | `setThemeMode(AppThemeMode)` | Theme: Dark, Light, System (only Dark is built) |
+| `themeMode` (dark) | `setThemeMode(AppThemeMode)` | Theme: Dark, Light, System (System follows the phone) |
 | `textScale` (1.0) | `setTextScale(double)`, `setTextSizeIndex(0-4)` | Text size: `textScaleNames` Smallest..Largest = `textScaleSteps` 13/15, 14/15, 1, 17/15, 19/15; `textSizeIndex` |
 | `showMonthlyTotal` (true) | `setShowMonthlyTotal` | Monthly total on Home |
 | `privacyMask` (false) | `setPrivacyMask` | Privacy hide: mask the total until you tap the eye |
@@ -403,6 +412,45 @@ Text(total.value == null ? '' : fmt.format(total.value!));
 
 `settings.amountFormat` gives the formatter. The text scale replaces the
 phone's own scale (`MediaQuery.textScaler`), so layouts see 0.87x to 1.27x.
+`AppSettings.load(store)` reads the stored settings before runApp;
+`loadWithEntries(store)` also hands back the stored entries, so `main()`
+builds the backup's state from the same read of the table.
+
+### Other state
+
+- **Leaving unsaved work:** `ref.read(leaveGuardProvider)`. A screen with
+  unsaved work sets `guard.ask` (a function that asks "Discard?" and returns
+  whether to go on) in `initState` and clears it in `dispose` (Add and Edit
+  expense). Anything that moves the user away without a tap on that screen
+  (a tapped notification, in `app.dart`) first awaits `guard.mayLeave()`.
+- **Backup:** `ref.watch(backupProvider)` is a `BackupState` (`email`,
+  `lastBackupAt`, `lastError`, `task`, `busy`, `signedIn`, `needsSignIn`);
+  its notifier has `signIn()`, `changeAccount()`, `backUpNow()`,
+  `maybeAutoBackup()` (start and resume; once a day), `listBackups()`,
+  `restore(backup)` (throws `BackupBusy` while anything runs) and
+  `signOut()`. `backupErrorText(error)` gives the words for the user.
+  `writeBackup` (`backup/backup_archive.dart`) packs the zip with
+  `Isolate.run`: in a widget test it finishes only in real time
+  (`tester.runAsync`, `settleFor`). Tests use `FakeDrive`.
+- **Spending per day and category:** `ref.watch(spendIndexProvider(pocketId))`
+  (`features/charts/chart_data.dart`) is a `SpendIndex` of the pocket's whole
+  history, shared by Charts and Calendar: `sum(from, to)`, `dayTotal(day)`,
+  `dayTotals(from, to)`, `byCategory(from, to)`, `topDays(from, to)`,
+  `firstDay`, `lastDay`. Its query reads plain rows (`customSelect` and
+  `row.data`), not typed ones: do the same for any query that returns
+  thousands of rows, typed rows cost ten times as long there.
+- **Occasions, words and lists** (`features/occasions/occasion_logic.dart`):
+  `occasionSoFar`, `occasionGroupSoFar`, `occasionGroupFinished` (the quiet
+  lines "Tour · 12,400 so far", "2 open · 13,000 so far", "Finished · 50,030
+  in all"), `groupsWithOpen(groups, open)`, `latestFinishedGroups(groups,
+  occasions, {limit = 2})` (the pocket button's Occasions part),
+  `occasionWhen`, `occasionStatusLine`.
+- **Budget words** (`features/budgets/budget_logic.dart`): `monthTimeOf(month,
+  today)` (past, current, future), `budgetStatusLabel(level, time)`,
+  `budgetFigure(...)` (what is left or over, and the note under it),
+  `budgetUsedLine`, `budgetPercent`, `lastSixMonths(month, expenses)`.
+  `budgetUsesProvider((pocketId:, monthStart:))` in `state/budgets.dart`
+  gives each budgeted category's `BudgetUse` (`progress`, `level`).
 
 ## Routes: `lib/router.dart` (do not edit)
 
@@ -544,3 +592,30 @@ and search words) is generated: `dart run tool/emoji_data.dart`.
   keep no history.
 - Type to add ignores currency words/symbols (tk, taka, $, ৳ ...) and keeps
   the user's capitalisation in the title.
+- An amount has at most nine whole digits wherever it is typed (keypad, type
+  to add, a budget). The calculator rounds half a hundredth up every time.
+- A month's total counts the whole month, with expenses dated later in it:
+  Home, Calendar and Export's "This month" and "This year" agree.
+- Cancel and Back do nothing while Save is still saving (no "Discard?").
+- A picker that closes on Add or Edit expense never brings the keyboard back
+  (`_dropFocus()` before it opens).
+- A budget toast names the pocket when the expense is not in the pocket in
+  use.
+- The budget page, for a month still to come that already has expenses,
+  shows what is left or over, with the day the month starts under it.
+- A toast after an await goes to `toastOverlay(context)`, taken before the
+  await: the screen that asked may be gone by then.
+- A restore never starts while a backup runs; Clear cache leaves a running
+  backup's and restore's folders alone.
+- A sign-in error from Google is a failed try. Only a missing token means
+  "sign in again".
+- Deleting a group's last occasion also closes the group's page under it.
+- Speed (2026-12-03, numbers in `../ARCHITECTURE.md`): backup packing runs
+  with `Isolate.run`; the time zone table is `latest_10y`
+  (`test/reminders/time_zone_table_test.dart` checks it against the full
+  one); lists are plain `ListView(children:)`, which already builds only the
+  rows on screen; an index on the day alone gained nothing.
+- Never run `dart format` on a file that already exists: it rewraps lines
+  nobody touched. New files: `dart format -l 120`.
+- The version in `pubspec.yaml` changes only when the user says so. The
+  number after `+` goes up by one each time.

@@ -35,8 +35,9 @@ Write down what you spend. See where your money goes. Everything stays on your o
 - 📊 **Charts.** Look at a week, a month, a year, or any dates you choose. See your spending by category, your biggest days, or how it changes over time.
 - 🧾 **Reports.** See your all-time total, your average month, and a table of every month. Pick a year to see it at a glance.
 - 🎯 **Monthly budgets.** Give a category a budget, like Snacks 5,000 a month. When you add an expense, and next to each expense on Home, a ring around the category shows how much is used: green, then yellow from 90%, then red once you go over. A short message tells you when you pass 90% and when you go over, and by how much.
+- 📈 **A page for each budget.** Tap a ringed emoji on Home to open its budget: what is spent and what is left this month, how many days are to go, the last six months against the budget, and the month's expenses in that category.
 - 👛 **Pockets.** Keep money apart, for example Home, Trip and Work. Each pocket has its own expenses. You can move an expense to another pocket later.
-- 🏖️ **Occasions.** For one-time spending like a trip or a wedding gift. Start one, add its expenses, and see what it cost in total, by category and day by day. Its expenses stay out of your monthly totals. Finish it when it is over; you can open it again any time.
+- 🏖️ **Occasions.** For one-time spending like a trip or a wedding gift. Start one, add its expenses, and see what it cost in total, by category and day by day. Its expenses stay out of your monthly totals. Finish it when it is over; you can open it again any time. Occasions sit in groups, like Tour or Gifts, and each group has its own page.
 - 🗂️ **All expenses.** One month of everything together: every pocket and every occasion, with one total and where it went.
 - 🔔 **Bill reminders.** Set a bill to come daily, weekly or monthly, at the time you choose. Your phone reminds you every day until you mark it paid, and paying adds the expense for you.
 - 📷 **Receipt photos.** Add a photo to an expense, from the camera or from your gallery.
@@ -46,6 +47,19 @@ Write down what you spend. See where your money goes. Everything stays on your o
 - 🙈 **Hide the total.** Turn on Privacy hide to cover the big number until you tap the eye.
 - 🔢 **Numbers your way.** Choose how numbers look, like 1,234,567.89, 12,34,567.89 or 1234567.89, with or without decimals.
 - ☁️ **Google Drive backup.** Sign in once and the app backs up everything to your own Google Drive every day, photos included. Restore it on any phone.
+
+## 🆕 New in version 2.0
+
+Added since version 1.1:
+
+- 🔔 Bill reminders.
+- 🏖️ Occasions, in groups.
+- 🗂️ All expenses.
+- 📈 A page for each budget.
+- 😀 An emoji library with search.
+- 🧭 A new bottom bar: Home, Insights (Charts, Reports, All expenses), Reminders, Settings.
+- 🛠️ About thirty fixes from a full check of the app. One example: the app now notices a new day by itself when it stays open overnight.
+- ⚡ A backup no longer holds up the app while it packs receipt photos, and Charts and Calendar read a long history about ten times faster.
 
 ## 🔒 Private by design
 
@@ -59,7 +73,7 @@ Write down what you spend. See where your money goes. Everything stays on your o
 You do not need the Play Store. You download one file and open it.
 
 1. 🌐 On your phone, open the **[Releases page](https://github.com/shoeb-gg/Expense-Tracker/releases/latest)**.
-2. ⬇️ Under **Assets**, tap `Spill-the-Bills-<version>.apk` to download it. It is about 25 MB and works on most phones. (`<version>` is a number like 1.0.0.)
+2. ⬇️ Under **Assets**, tap `Spill-the-Bills-<version>.apk` to download it. It is about 24 MB and works on most phones. (`<version>` is a number like 2.0.0.)
 3. 🔁 If your phone says the app can't be installed, download `Spill-the-Bills-<version>-all-phones.apk` instead. It is about 60 MB and works on every Android phone.
 4. 📂 Open the file you downloaded. Your phone may find it in the notification, in your browser's downloads, or in the Files app.
 5. ✅ When Android asks, allow installs from this source (this is usually your browser or Files app). Then tap **Install**.
@@ -115,6 +129,8 @@ flutter test         # run all the tests
 cd app
 pwsh tool/release.ps1
 ```
+
+It makes two files with the same version code: one for 64-bit phones (about 24 MB, with only the 64-bit libraries) and one for every phone (about 60 MB). To build only the 64-bit file, run `flutter build apk --release --target-platform android-arm64`.
 
 This needs the `android/key.properties` file, which is kept out of git. Without it, release builds are signed with the debug key, and such a build can't update an app that was signed with the real key.
 
