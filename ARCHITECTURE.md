@@ -87,7 +87,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". The 
 
 ## Distribution
 - **During development:** install directly over USB (adb). Free and instant. Always a release build signed with the permanent key, after a Drive backup; a debug build cannot update it.
-- **Releases on GitHub:** `app/tool/release.ps1` builds two APKs with one version code, both signed with the permanent key: a 64-bit file (about 24 MB) and an all-phones file (about 60 MB). The script stops if a file is signed with another key.
+- **Releases on GitHub:** `app/tool/release.ps1` builds two APKs with one version code, both signed with the permanent key: a 64-bit file (about 23 MB) and an all-phones file (about 65 MB). The script stops if a file is signed with another key.
 - **Later (optional):** Google Play private/internal testing track for automatic updates. iPhone later needs an Apple Developer account.
 
 ## Internals

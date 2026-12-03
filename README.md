@@ -73,8 +73,8 @@ Added since version 1.1:
 You do not need the Play Store. You download one file and open it.
 
 1. 🌐 On your phone, open the **[Releases page](https://github.com/shoeb-gg/Expense-Tracker/releases/latest)**.
-2. ⬇️ Under **Assets**, tap `Spill-the-Bills-<version>.apk` to download it. It is about 24 MB and works on most phones. (`<version>` is a number like 2.0.0.)
-3. 🔁 If your phone says the app can't be installed, download `Spill-the-Bills-<version>-all-phones.apk` instead. It is about 60 MB and works on every Android phone.
+2. ⬇️ Under **Assets**, tap `Spill-the-Bills-<version>.apk` to download it. It is about 23 MB and works on most phones. (`<version>` is a number like 2.0.0.)
+3. 🔁 If your phone says the app can't be installed, download `Spill-the-Bills-<version>-all-phones.apk` instead. It is about 65 MB and works on every Android phone.
 4. 📂 Open the file you downloaded. Your phone may find it in the notification, in your browser's downloads, or in the Files app.
 5. ✅ When Android asks, allow installs from this source (this is usually your browser or Files app). Then tap **Install**.
 6. 🎉 Open **Spill the Bills** and add your first expense.
@@ -130,7 +130,7 @@ cd app
 pwsh tool/release.ps1
 ```
 
-It makes two files with the same version code: one for 64-bit phones (about 24 MB, with only the 64-bit libraries) and one for every phone (about 60 MB). To build only the 64-bit file, run `flutter build apk --release --target-platform android-arm64`.
+It makes two files with the same version code: one for 64-bit phones (about 23 MB, with only the 64-bit libraries) and one for every phone (about 65 MB). To build only the 64-bit file, run `flutter build apk --release --target-platform android-arm64`.
 
 This needs the `android/key.properties` file, which is kept out of git. Without it, release builds are signed with the debug key, and such a build can't update an app that was signed with the real key.
 

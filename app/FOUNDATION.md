@@ -33,7 +33,7 @@ CSS px on a 360 px phone = Flutter logical px).
 | Debug APK | `flutter build apk --debug` |
 | Release APK + icon check | `dart run tool/check_release_icons.dart` (builds `flutter build apk --release`, then checks it) |
 | Regenerate the icon font | `dart run tool/icon_font.dart` (after editing `lib/theme/symbols.dart`) |
-| The phone's build | `flutter build apk --release --target-platform android-arm64` (64-bit only, about 24 MB; `android/app/build.gradle.kts` leaves the other kinds' plugin libraries out of a one-platform build) |
+| The phone's build | `flutter build apk --release --target-platform android-arm64` (64-bit only, about 23 MB; `android/app/build.gradle.kts` leaves the other kinds' plugin libraries out of a one-platform build) |
 | Both release APKs | `pwsh tool/release.ps1` (64-bit and all-phones, in `build/release/`; stops unless both are signed with the permanent key) |
 
 `--force-jit` is required: without it build_runner tries an AOT compile that
