@@ -65,6 +65,37 @@ void main() {
       expect(groupsWithOpen(const [], [open(9, 2, '💍')]), isEmpty);
     });
 
+    test('after those, the two groups finished last, with all their occasions', () {
+      // The user, 2026-12-03: a finished trip left the panel with no group.
+      OccasionGroup group(int id, String name) =>
+          OccasionGroup(id: id, name: name, sortOrder: id, createdAt: DateTime(2026));
+      final tour = group(1, 'Tour');
+      final gifts = group(2, 'Gifts');
+      final family = group(3, 'Family');
+      final work = group(4, 'Work');
+      Pocket finished(int id, int g, String emoji, DateTime at) =>
+          _occasion().copyWith(id: id, groupId: Value(g), emoji: emoji, finishedAt: Value(at));
+      final occasions = [
+        _occasion().copyWith(id: 20, groupId: const Value(1), emoji: '🚆'), // open: Tour is listed above
+        finished(19, 4, '💼', DateTime(2026, 9, 2)),
+        finished(18, 3, '🏡', DateTime(2026, 6, 1)),
+        finished(17, 2, '🎂', DateTime(2026, 8, 13)),
+        finished(16, 2, '💍', DateTime(2026, 2, 1)),
+        finished(15, 1, '⛰️', DateTime(2026, 11, 30)),
+      ];
+      final groups = latestFinishedGroups([tour, gifts, family, work], occasions);
+      expect([for (final g in groups) g.group.name], ['Work', 'Gifts']);
+      // Newest first, as the occasions come: the emoji is the newest one's.
+      expect([for (final o in groups[1].occasions) o.emoji], ['🎂', '💍']);
+      expect(latestFinishedGroups([tour, gifts], [occasions.first]), isEmpty);
+    });
+
+    test("a finished group's line in the pocket panel", () {
+      expect(occasionGroupFinished(total: 5003000, format: fmt), 'Finished · 50,030 in all');
+      expect(occasionGroupFinished(total: 0, format: fmt), 'Finished · nothing spent');
+      expect(occasionGroupFinished(total: 500, format: fmt, mask: '•••'), 'Finished · ••• in all');
+    });
+
     test('when it was: days this month, months before that', () {
       String when(int? first, int? last, {bool open = true}) =>
           occasionWhen(first: first, last: last, today: today, open: open);
@@ -329,6 +360,24 @@ void main() {
       expect(find.byType(PocketSwitchPanel), findsNothing);
       expect(find.byType(OccasionGroupScreen), findsOneWidget);
       expect(find.text("Niece's wedding"), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('with every occasion finished, the groups finished last are still there', (tester) async {
+      final (db, _) = await start(tester, open: false);
+      await tap(tester, find.byType(PocketButton));
+      expect(inPanel('Tap one to open it.'), findsOneWidget);
+      expect(inPanel('Gifts'), findsOneWidget);
+      expect(inPanel('Finished · 1,500 in all'), findsOneWidget);
+      expect(inPanel('🎂'), findsOneWidget);
+      expect(inPanel('Tour'), findsOneWidget);
+      expect(inPanel('Finished · 8,650 in all'), findsOneWidget);
+      expect(inPanel('⛰️'), findsOneWidget);
+      // The one finished last first.
+      expect(tester.getTopLeft(inPanel('Gifts')).dy, lessThan(tester.getTopLeft(inPanel('Tour')).dy));
+      await tap(tester, inPanel('Tour'));
+      expect(find.byType(OccasionGroupScreen), findsOneWidget);
+      expect(find.text('Sajek Valley'), findsOneWidget);
       await closeApp(tester, db);
     });
 

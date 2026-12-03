@@ -107,9 +107,10 @@ class _PocketSwitchLayer extends StatelessWidget {
 /// The panel itself: title, one radio row per pocket with this month's
 /// total, then "Add pocket" and "Manage"; under them "Occasions": a row per
 /// group with an open occasion ("Tour", wearing the emoji of its newest open
-/// one, with how many are open and what they cost so far), then "New
-/// occasion" and "All occasions". What is under the title scrolls when it
-/// does not fit. Pops a [PocketSwitchChoice].
+/// one, with how many are open and what they cost so far), then the two
+/// groups finished last ("Finished · 50,030 in all"), then "New occasion"
+/// and "All occasions". What is under the title scrolls when it does not
+/// fit. Pops a [PocketSwitchChoice].
 class PocketSwitchPanel extends ConsumerWidget {
   const PocketSwitchPanel({super.key});
 
@@ -125,10 +126,10 @@ class PocketSwitchPanel extends ConsumerWidget {
         const <int, int>{};
     final hidden = ref.watch(homeTotalHiddenProvider);
     final fmt = ref.watch(amountFormatProvider);
-    final groups = groupsWithOpen(
-      ref.watch(occasionGroupsProvider).value ?? const <OccasionGroup>[],
-      ref.watch(openOccasionsProvider),
-    );
+    final allGroups = ref.watch(occasionGroupsProvider).value ?? const <OccasionGroup>[];
+    final groups = groupsWithOpen(allGroups, ref.watch(openOccasionsProvider));
+    // A finished trip keeps its group here (the user, 2026-12-03).
+    final finished = latestFinishedGroups(allGroups, ref.watch(occasionsProvider).value ?? const <Pocket>[]);
     final spent = ref.watch(placeTotalsProvider).value ?? const <int, int>{};
 
     String note(Pocket p) {
@@ -201,7 +202,9 @@ class PocketSwitchPanel extends ConsumerWidget {
                         Text('Occasions', style: AppText.screenTitle.copyWith(color: c.text)),
                         const SizedBox(height: 2),
                         Text(
-                          groups.isEmpty ? 'For a trip, a wedding gift and the like.' : 'Tap one to open it.',
+                          groups.isEmpty && finished.isEmpty
+                              ? 'For a trip, a wedding gift and the like.'
+                              : 'Tap one to open it.',
                           style: AppText.body.copyWith(color: c.text2),
                         ),
                         const SizedBox(height: 14),
@@ -213,6 +216,21 @@ class PocketSwitchPanel extends ConsumerWidget {
                             note: occasionGroupSoFar(
                               open: open.length,
                               total: open.fold(0, (sum, o) => sum + (spent[o.id] ?? 0)),
+                              format: fmt,
+                              mask: hidden ? maskedAmount : null,
+                            ),
+                            trailing: const RowChevron(),
+                            onTap: () => Navigator.of(context).pop(OpenOccasionGroupChoice(group.id)),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        for (final (:group, :occasions) in finished) ...[
+                          _PanelRow(
+                            emoji: occasions.first.emoji,
+                            name: group.name,
+                            selected: false,
+                            note: occasionGroupFinished(
+                              total: occasions.fold(0, (sum, o) => sum + (spent[o.id] ?? 0)),
                               format: fmt,
                               mask: hidden ? maskedAmount : null,
                             ),

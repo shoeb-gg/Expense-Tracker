@@ -60,6 +60,41 @@ List<GroupWithOpen> groupsWithOpen(List<OccasionGroup> groups, List<Pocket> open
       (group: g, open: mine),
 ];
 
+/// A group whose occasions are all finished, with those occasions (the
+/// newest first).
+typedef FinishedGroup = ({OccasionGroup group, List<Pocket> occasions});
+
+/// Up to [limit] groups whose occasions are all finished, the one finished
+/// last first (by its occasion finished last), each with its occasions from
+/// [occasions] (every occasion, the newest first, as given). A group with an
+/// open occasion is left out: [groupsWithOpen] lists it.
+List<FinishedGroup> latestFinishedGroups(List<OccasionGroup> groups, List<Pocket> occasions, {int limit = 2}) {
+  final found = <({FinishedGroup entry, DateTime last})>[];
+  for (final g in groups) {
+    final mine = [
+      for (final o in occasions)
+        if (o.groupId == g.id) o,
+    ];
+    if (mine.isEmpty || mine.any((o) => o.finishedAt == null)) continue;
+    final last = mine.map((o) => o.finishedAt!).reduce((a, b) => a.isAfter(b) ? a : b);
+    found.add((entry: (group: g, occasions: mine), last: last));
+  }
+  found.sort((a, b) => b.last.compareTo(a.last));
+  return [for (final f in found.take(limit)) f.entry];
+}
+
+/// The quiet line of a finished group in the pocket panel: "Finished ·
+/// 50,030 in all", or "Finished · nothing spent". With [mask] (Home's eye
+/// is closed) that stands in for the amount.
+String occasionGroupFinished({required int total, required AmountFormat format, String? mask}) {
+  final spent = mask != null
+      ? '$mask in all'
+      : total == 0
+      ? 'nothing spent'
+      : '${format.format(total)} in all';
+  return 'Finished · $spent';
+}
+
 /// "1 category", "3 categories".
 String categoryCount(int n) => n == 1 ? '1 category' : '$n categories';
 
