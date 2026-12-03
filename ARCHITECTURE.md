@@ -1,6 +1,6 @@
 # Architecture
 
-Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scope lives in BUILD_LIST.md.
+Decisions for the Expense Tracker app. The app is called "Spill the Bills". The scope is in BUILD_LIST.md.
 
 ## Versions
 - **1.0.0** (2026-11-16): the first working app, with the light theme and a permanent signing key.
@@ -14,7 +14,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scop
 
 ## Framework and language
 - **Flutter, written in Dart.**
-- Why: snappiest touch, scroll and swipe response out of the box. Own rendering engine (Impeller) gives smooth animations and charts at the phone's full refresh rate. Pixel-identical on Android and iOS.
+- Why: the fastest response to touch, scroll and swipe without tuning. Its own rendering engine (Impeller) draws animations and charts at the phone's full refresh rate. The app looks the same on Android and iOS, pixel for pixel.
 - iPhone builds from Windows through a cloud build service (for example Codemagic). No Mac needed.
 - Alternatives considered: React Native + Expo (TypeScript), Kotlin Multiplatform.
 
@@ -34,7 +34,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". Scop
 - **Combined view of all pockets:** built 2026-12-02 as All expenses. It reads one month of expenses across every pocket and occasion; nothing in the stored data changed for it.
 
 ## Occasions (built 2026-12-02)
-- **An occasion is a pocket row with a group.** Its expenses point at it exactly like a pocket's, so every query that takes a pocket leaves them out, and no total, chart or budget had to learn about occasions.
+- **An occasion is a pocket row with a group.** Its expenses point at it exactly like a pocket's, so every query that takes a pocket leaves them out, and no total, chart or budget needed a change for occasions.
 - **Groups** ("Tour", "Gifts", or the user's own) have their own table. A group no occasion uses is removed.
 - **Finished** is a time stamp on the row. A finished occasion leaves Home and Add expense; its expenses stay.
 - **Listing:** the pockets repository lists rows without a group, the occasions repository the rows with one.

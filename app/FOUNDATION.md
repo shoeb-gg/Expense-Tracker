@@ -8,9 +8,9 @@ CSS px on a 360 px phone = Flutter logical px).
 ## Rules
 
 - No `dynamic`, no untyped code. `flutter analyze` must stay at "No issues".
-- Do NOT edit without reporting back: `lib/data/db.dart` (schema),
+- Do not edit without reporting back: `lib/data/db.dart` (schema),
   `lib/router.dart`, anything in `lib/widgets/`, `lib/theme/`, `lib/core/`,
-  `lib/state/`. Need a change? Say what and why.
+  `lib/state/`. If you need a change, say what and why.
 - Feature-specific queries go in your feature's own files, using the
   database API (`ref.watch(databaseProvider)` + Drift), or a small repo class
   in your feature folder. Reuse the shared providers first.
@@ -184,7 +184,7 @@ green, violet, amber, cyan, pink, orange, coral with `.label`, `.color`,
 | `NowPillOverCard` | `({required NowPill pill, required Widget child})` a pop-up card with the pill hanging over the right end of its top edge; the card stays centred (26 px added above and below) |
 
 Swipe rule (Calendar screen too): finger left-to-right or top-to-bottom shows
-the PREVIOUS month (`next == false`); right-to-left or bottom-to-top the NEXT.
+the **previous** month (`next == false`); right-to-left or bottom-to-top the **next**.
 Swiping, the arrows and the pop-ups never stop: no first month with data and
 no "this month" limit, back or forward (Home, Calendar, Charts, the pop-ups).
 
@@ -294,7 +294,7 @@ first (All expenses).
 `get(id)`, `misc()`, `findByName(name)`, `nameExists(name, {exceptId})`,
 `add({name, emoji, color})` -> id (goes just before Miscellaneous),
 `update(ExpenseCategory)` (name, emoji, colour), `reorder(List<int> ids)`,
-`delete(id)` -> moved count (expenses in EVERY pocket move to Miscellaneous;
+`delete(id)` -> moved count (expenses in every pocket move to Miscellaneous;
 its learned words are forgotten; throws `StateError` for Miscellaneous),
 `countExpenses(id)`, `watchExpenseCounts()`.
 

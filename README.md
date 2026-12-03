@@ -2,7 +2,7 @@
 
 **A simple, private expense tracker for Android.**
 
-Write down what you spend. See where your money goes. Everything stays on your own phone, with an optional backup to your own Google Drive. No sign-up, no ads.
+Write down what you spend and see where your money goes. Everything stays on your own phone, with an optional backup to your own Google Drive. There is no sign-up and there are no ads.
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="200" alt="Home: this month's expenses, day by day">
@@ -28,12 +28,12 @@ Write down what you spend. See where your money goes. Everything stays on your o
 
 ## ✨ What you can do
 
-- ⚡ **Add an expense in seconds.** Pick a category, type the amount on the keypad, done. The keypad has a built-in calculator, so you can type `120 + 30`.
-- ⌨️ **Or just type a sentence.** Write something like `coffee 120` or `250 taxi`. The app finds the amount, the title and the category. If it meets a new word, you pick the category once, and it remembers next time.
+- ⚡ **Add an expense in seconds.** Pick a category and type the amount on the keypad. The keypad has a built-in calculator, so you can type `120 + 30`.
+- ⌨️ **Or type it in words.** Write something like `coffee 120` or `250 taxi`. The app finds the amount, the title and the category. If it meets a new word, you pick the category once, and it remembers next time.
 - 🎨 **Colourful emoji categories.** Add your own, change them, and put them in the order you like. Pick an emoji from nine built-in groups, or search all of them by name.
 - 📅 **Calendar.** See the whole month with the total for each day. Tap a day to see what you spent.
 - 📊 **Charts.** Look at a week, a month, a year, or any dates you choose. See your spending by category, your biggest days, or how it changes over time.
-- 🧾 **Reports.** See your all-time total, your average month, and a table of every month. Pick a year to see it at a glance.
+- 🧾 **Reports.** See your all-time total, your average month, and a table of every month. Pick a year to see its months as a chart.
 - 🎯 **Monthly budgets.** Give a category a budget, like Snacks 5,000 a month. When you add an expense, and next to each expense on Home, a ring around the category shows how much is used: green, then yellow from 90%, then red once you go over. A short message tells you when you pass 90% and when you go over, and by how much.
 - 📈 **A page for each budget.** Tap a ringed emoji on Home to open its budget: what is spent and what is left this month, how many days are to go, the last six months against the budget, and the month's expenses in that category.
 - 👛 **Pockets.** Keep money apart, for example Home, Trip and Work. Each pocket has its own expenses. You can move an expense to another pocket later.
@@ -45,7 +45,7 @@ Write down what you spend. See where your money goes. Everything stays on your o
 - 🎭 **Three colour themes,** each in dark and light. In Settings, choose Dark, Light or System (System follows your phone).
 - 🔠 **Text size you can change,** so it is easy to read.
 - 🙈 **Hide the total.** Turn on Privacy hide to cover the big number until you tap the eye.
-- 🔢 **Numbers your way.** Choose how numbers look, like 1,234,567.89, 12,34,567.89 or 1234567.89, with or without decimals.
+- 🔢 **Number format.** Choose how numbers look, like 1,234,567.89, 12,34,567.89 or 1234567.89, with or without decimals.
 - ☁️ **Google Drive backup.** Sign in once and the app backs up everything to your own Google Drive every day, photos included. Restore it on any phone.
 
 ## 🆕 New in version 2.0
@@ -58,15 +58,15 @@ Added since version 1.1:
 - 📈 A page for each budget.
 - 😀 An emoji library with search.
 - 🧭 A new bottom bar: Home, Insights (Charts, Reports, All expenses), Reminders, Settings.
-- 🛠️ About thirty fixes from a full check of the app. One example: the app now notices a new day by itself when it stays open overnight.
+- 🛠️ About thirty fixes from a full check of the app. One example: the app now moves on to the new day by itself when it stays open overnight.
 - ⚡ A backup no longer holds up the app while it packs receipt photos, and Charts and Calendar read a long history about ten times faster.
 
-## 🔒 Private by design
+## 🔒 Privacy
 
 - 🚫 **No sign-up.** There is no account to make. Google sign-in is only for the backup, and only if you turn it on.
 - 🧼 **No ads and no tracking.**
 - 📴 **Works offline.** The only thing that ever goes online is the Google Drive backup, if you turn it on. Bill reminders are set on the phone itself.
-- 🔐 **Your backups are yours.** They go to your own Google Drive. The app can only see the backup files it made, nothing else in your Drive, and nobody else gets a copy.
+- 🔐 **Backups go to your own Google Drive.** The app can only see the backup files it made, nothing else in your Drive, and nobody else gets a copy.
 
 ## 📲 How to install
 
@@ -89,7 +89,7 @@ Download the newer file from the [Releases page](https://github.com/shoeb-gg/Exp
 
 ## 💾 Keeping your data safe
 
-Your expenses live on your phone. Turn on the backup so you don't lose them with the phone.
+Your expenses are stored on your phone. Turn on the backup so you don't lose them with the phone.
 
 - ☁️ **Turn on Google Drive backup.** Go to **Settings → Google Drive backup** and tap **Sign in with Google**. Any Google account works.
 - 🕒 **It runs by itself.** Once a day, when you open the app. You can also tap **Back up now**. The newest 10 backups are kept.
@@ -110,7 +110,7 @@ No. It works fully offline. Only the optional Google Drive backup goes online.
 Not yet. It is Android only for now.
 
 **💱 Why are there no currency symbols?**
-On purpose. The app shows plain numbers, so you can use it with any money.
+The app shows plain numbers on purpose, so you can use it with any money.
 
 ## 🛠️ For developers
 
