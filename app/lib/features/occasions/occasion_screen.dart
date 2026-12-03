@@ -19,7 +19,7 @@ import '../home/home_list.dart';
 import '../home/home_state.dart';
 import 'occasion_logic.dart';
 
-/// Every day there is: the range of an occasion's expenses.
+/// Every day there is, before 1970 too: the range of an occasion's expenses.
 const int _allDays = 1 << 30;
 
 /// One occasion (`/occasion/:id`): what it cost, by category and day by day.
@@ -78,7 +78,7 @@ class OccasionScreen extends ConsumerWidget {
     final fmt = ref.watch(amountFormatProvider);
     final today = ref.watch(todayProvider);
     final categories = ref.watch(categoriesByIdProvider);
-    final expenses = ref.watch(expensesInRangeProvider((pocketId: occasion.id, from: 0, to: _allDays))).value;
+    final expenses = ref.watch(expensesInRangeProvider((pocketId: occasion.id, from: -_allDays, to: _allDays))).value;
     final open = occasion.finishedAt == null;
 
     return Scaffold(

@@ -106,6 +106,10 @@ class _Word {
   bool keptNameWord = false;
 }
 
+/// The smallest amount type to add does not take: ten digits of whole
+/// units (the keypad stops at nine).
+const int _tooBig = 100000000000;
+
 /// Parses type-to-add [text]. [learned] maps lower-case words to category
 /// ids. [format] decides which grouping and decimal marks the amount uses.
 TypedExpense parseTypeToAdd(
@@ -123,7 +127,8 @@ TypedExpense parseTypeToAdd(
           .replaceAll(_currencySymbols, '')
           .replaceAll(_currencyAffix, '');
       final value = format.parse(bare);
-      if (value != null) {
+      // At most 9 whole digits, as on the keypad.
+      if (value != null && value < _tooBig) {
         amount = value;
         continue;
       }

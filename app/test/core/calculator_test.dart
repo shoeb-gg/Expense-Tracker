@@ -77,4 +77,11 @@ void main() {
       expect(type('5 ÷ 0 ='), ''); // no result
     });
   });
+
+  test('half a cent rounds up, like 0.175 does', () {
+    expect(evaluateExpression('1.15÷2'), 58);
+    expect(evaluateExpression('0.35×0.5'), 18);
+    expect(evaluateExpression('1.005×1'), 101);
+    expect(evaluateExpression('10÷3'), 333);
+  });
 }

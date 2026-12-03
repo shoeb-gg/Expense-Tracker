@@ -42,9 +42,12 @@ final occasionProvider = Provider.family<Pocket?, int>((ref, id) {
 });
 
 /// All-time total of every pocket and occasion: id -> minor units (a place
-/// without expenses is missing).
+/// without expenses is missing). Days before 1970 count too (they are below
+/// zero).
 final placeTotalsProvider = StreamProvider.autoDispose<Map<int, int>>(
-  (ref) => ref.watch(expensesRepoProvider).watchPocketTotals(0, 1 << 30),
+  (ref) => ref
+      .watch(expensesRepoProvider)
+      .watchPocketTotals(-(1 << 30), 1 << 30),
 );
 
 /// First and last day with an expense, by pocket or occasion id (a place

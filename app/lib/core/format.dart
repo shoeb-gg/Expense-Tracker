@@ -170,10 +170,12 @@ class AmountFormat {
 final RegExp _dotDecimal = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$');
 
 /// Parses "120", "120.5" or "120.50" (dot decimal, no grouping) to minor
-/// units. Returns null for anything else. Used by the keypad.
+/// units. Returns null for anything else, and for 16 or more whole digits
+/// (more than any amount the app takes; [int] would wrap). Used by the
+/// keypad.
 int? parseDotDecimal(String s) {
   final m = _dotDecimal.firstMatch(s);
-  if (m == null) return null;
+  if (m == null || m.group(1)!.length > 15) return null;
   final whole = int.tryParse(m.group(1)!);
   if (whole == null) return null;
   final frac = m.group(2);

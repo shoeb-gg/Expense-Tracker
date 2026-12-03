@@ -202,4 +202,12 @@ void main() {
     expect(r.categoryId, isNull);
     expect(r.title, '');
   });
+
+  test('an amount longer than the keypad allows is not an amount (no wrap-around)', () {
+    expect(parse('rent 123456789').amount, 12345678900);
+    expect(parse('rent 1234567890').hasAmount, isFalse);
+    expect(parse('snacks 184467440737095517').hasAmount, isFalse);
+    expect(parse('coffee 200000000000000000').hasAmount, isFalse);
+    expect(parseDotDecimal('184467440737095517'), isNull, reason: 'never wraps');
+  });
 }

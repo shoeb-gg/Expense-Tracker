@@ -72,7 +72,9 @@ int? evaluateExpression(String expr) {
   }
   total += sign * term;
   if (!total.isFinite || total.abs() >= 1e15) return null;
-  final minor = (total * 100).round();
+  // Rounded at six places first, so 0.575 (stored as 0.57499...) gives
+  // 0.58, as 0.175 gives 0.18.
+  final minor = double.parse((total * 100).toStringAsFixed(6)).round();
   if (minor < 0) return null;
   return minor;
 }
