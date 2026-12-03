@@ -721,6 +721,33 @@ void main() {
       expect(left, isEmpty);
       await closeApp(tester, db);
     });
+    testWidgets("deleting a group's last occasion does not land on the group's empty page", (tester) async {
+      // Review of 2026-12-03: it went back to "Group not found".
+      final db = await sampleDatabase(tester);
+      final group = await tester.runAsync(() async {
+        final repo = OccasionsRepo(db, pockets: PocketsRepo(db), clock: Clock.fixed(mockupNow));
+        return repo.groupNamed('Family');
+      });
+      await tester.runAsync(() async {
+        final repo = OccasionsRepo(db, pockets: PocketsRepo(db), clock: Clock.fixed(mockupNow));
+        await repo.add(name: 'Picnic', emoji: '🎉', groupId: group!);
+      });
+      await pumpApp(tester, db: db);
+      await pushRoute(tester, Routes.occasionGroup(group!));
+      await tap(tester, find.text('Picnic'));
+      await tap(tester, find.bySemanticsLabel('Edit occasion'));
+      await tester.ensureVisible(find.text('Delete occasion'));
+      await settle(tester);
+      await tap(tester, find.text('Delete occasion'));
+      await tap(tester, find.text('Delete occasion').last);
+      await settleFor(tester, rounds: 4);
+      expect(find.text('Picnic deleted'), findsOneWidget);
+      hideToast();
+      await settle(tester);
+      expect(find.text('Group not found'), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await closeApp(tester, db);
+    });
   });
 
   group('all occasions', () {

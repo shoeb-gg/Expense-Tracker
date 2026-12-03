@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spill_the_bills/core/days.dart';
+import 'package:spill_the_bills/data/expenses_repo.dart';
 import 'package:spill_the_bills/features/add/add_screen.dart';
 import 'package:spill_the_bills/features/home/home_state.dart';
 import 'package:spill_the_bills/router.dart';
@@ -263,6 +264,25 @@ void main() {
     await settle(tester);
     expect(find.text('September 2026'), findsOneWidget);
     expect(find.text('September 1'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('an expense dated later this month counts, and its day opens', (tester) async {
+    // Review of 2026-12-03: Home counted it, the calendar left it out.
+    final db = await sampleDatabase(tester);
+    await tester.runAsync(
+      () => ExpensesRepo(db).add(pocketId: 1, categoryId: 2, amount: 50000, day: dayOf(2026, 10, 25), note: 'Concert'),
+    );
+    await pumpApp(tester, db: db, location: Routes.calendar());
+    expect(find.text('35,055 spent'), findsOneWidget);
+    await tester.tap(find.text('25'));
+    await settle(tester);
+    expect(find.text('October 25'), findsOneWidget);
+    expect(find.text('Concert'), findsOneWidget);
+    // An empty day still to come still cannot be chosen.
+    await tester.tap(find.text('26'));
+    await settle(tester);
+    expect(find.text('October 25'), findsOneWidget);
     await closeApp(tester, db);
   });
 

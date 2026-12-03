@@ -480,7 +480,8 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final future = time == MonthTime.future;
+    // A month still to come is quiet, unless its expenses are over already.
+    final future = time == MonthTime.future && level != BudgetLevel.over;
     final color = future ? c.text3 : budgetColor(c, level);
     final icon = future
         ? Symbols.calendar_month_rounded

@@ -42,7 +42,12 @@ void main() {
       [for (final l in BudgetLevel.values) budgetStatusLabel(l, MonthTime.past)],
       ['Stayed within', 'Just within', 'Went over'],
     );
-    expect([for (final l in BudgetLevel.values) budgetStatusLabel(l, MonthTime.future)], everyElement('Not started'));
+    // A month still to come is not started, unless its expenses are over
+    // the budget already.
+    expect(
+      [for (final l in BudgetLevel.values) budgetStatusLabel(l, MonthTime.future)],
+      ['Not started', 'Not started', 'Over budget'],
+    );
   });
 
   test('the percent used: down while within, so 100% is all of it; up once over, never 100%', () {
@@ -98,6 +103,12 @@ void main() {
 
     test('a month still to come: the whole budget, and the day it starts', () {
       expect(figure(0, november), (amount: '6,000', word: 'to spend', note: 'Starts November 1'));
+    });
+
+    test('a month still to come that already has expenses: what is left of it, or by how much it is over', () {
+      // Review of 2026-12-03: it said "6,000 to spend" with 1,200 already spent.
+      expect(figure(120000, november), (amount: '4,800', word: 'left', note: 'Starts November 1'));
+      expect(figure(650000, november), (amount: '500', word: 'over', note: 'Starts November 1'));
     });
 
     test('cents show as the amounts do; the amount a day is whole', () {

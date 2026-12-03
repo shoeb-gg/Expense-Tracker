@@ -597,20 +597,20 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
 
   /// Hides the keyboard and flashes the tile outlines.
   void _pointAtGrid() {
-    FocusScope.of(context).unfocus();
+    _dropFocus();
     unawaited(_flash.forward(from: 0));
   }
 
   void _onKey(String key) => setState(() => _expr = applyKeypadKey(_expr, key));
 
   Future<void> _pickDate() async {
-    FocusScope.of(context).unfocus();
+    _dropFocus();
     final day = await showDayPicker(context, initialDay: _day);
     if (day != null && mounted) setState(() => _day = day);
   }
 
   Future<void> _choosePocket(List<Pocket> pockets, List<Pocket> occasions, int current) async {
-    FocusScope.of(context).unfocus();
+    _dropFocus();
     final id = await showPocketSheet(
       context,
       pockets: pockets,
@@ -624,7 +624,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
   double get _toastBottom => _picked != null ? 386 : 178;
 
   Future<void> _pickPhoto(PhotoSource source) async {
-    FocusScope.of(context).unfocus();
+    _dropFocus();
     final picker = ref.read(photoPickerProvider);
     final store = ref.read(photoStoreProvider);
     _store = store;
@@ -669,7 +669,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
   Future<void> _openPhotoSheet() async {
     final name = _photo;
     if (name == null) return;
-    FocusScope.of(context).unfocus();
+    _dropFocus();
     final action = await showReceiptSheet(context, fileName: name);
     if (action == null || !mounted) return;
     switch (action) {
@@ -822,7 +822,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
             onUndo: () => unawaited(repo.moveToPocket(id, from)),
           );
         } else if (alert != null) {
-          showAlert(alert);
+          showAlert(alert, inPocket: pocketId != currentPocketId ? pocketName(pocketId) : null);
         }
       } else {
         final pocketId = _pocketId ?? currentPocketId;
@@ -885,6 +885,8 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
   /// exactly as it was, with the keyboard down.
   Future<void> _close() async {
     _dropFocus();
+    // Saving: the screen closes by itself once it is saved.
+    if (_busy) return;
     if (_saved || !_dirty) {
       _leave();
       return;
@@ -895,7 +897,7 @@ class _AddScreenState extends ConsumerState<AddScreen> with SingleTickerProvider
   /// The app is taken elsewhere: true when nothing is lost, or the user
   /// chose Discard (see [LeaveGuard]).
   Future<bool> _mayLeave() async {
-    if (!mounted || _saved || !_dirty) return true;
+    if (!mounted || _saved || _busy || !_dirty) return true;
     _dropFocus();
     return _askDiscard();
   }

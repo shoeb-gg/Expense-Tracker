@@ -24,9 +24,10 @@ MonthTime monthTimeOf(YearMonth month, int today) {
 
 /// The status of a month against its budget: "On track", "Nearly used",
 /// "Over budget"; once the month is over "Stayed within", "Just within",
-/// "Went over"; a month still to come "Not started".
+/// "Went over"; a month still to come "Not started" (or "Over budget" when
+/// its expenses already are).
 String budgetStatusLabel(BudgetLevel level, MonthTime time) => switch (time) {
-  MonthTime.future => 'Not started',
+  MonthTime.future => level == BudgetLevel.over ? 'Over budget' : 'Not started',
   MonthTime.current => switch (level) {
     BudgetLevel.ok => 'On track',
     BudgetLevel.near => 'Nearly used',
@@ -65,7 +66,8 @@ typedef BudgetFigure = ({String amount, String word, String note});
 ///   much, and how much a day was spent so far (rounded down);
 /// * an earlier month: what was left over, or by how much it went over, and
 ///   about how much a day was spent;
-/// * a month still to come: the whole budget, and the day it starts.
+/// * a month still to come: the whole budget, and the day it starts; once
+///   it has expenses, what is left of it or by how much it is over.
 BudgetFigure budgetFigure({
   required int spent,
   required int budget,
@@ -80,7 +82,9 @@ BudgetFigure budgetFigure({
   String perDay(int minor, int days) => format.formatWhole(minor ~/ days ~/ 100 * 100);
   switch (monthTimeOf(month, today)) {
     case MonthTime.future:
-      return (amount: format.format(budget), word: 'to spend', note: 'Starts ${monthName(month.month)} 1');
+      final starts = 'Starts ${monthName(month.month)} 1';
+      if (spent == 0) return (amount: format.format(budget), word: 'to spend', note: starts);
+      return (amount: format.format(over ? spent - budget : budget - spent), word: over ? 'over' : 'left', note: starts);
     case MonthTime.current:
       final daysLeft = last - today + 1;
       final daysGone = today - first + 1;

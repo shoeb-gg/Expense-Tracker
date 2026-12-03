@@ -168,12 +168,21 @@ class _OccasionFormScreenState extends ConsumerState<OccasionFormScreen> {
       destructive: true,
     );
     if (!ok || !mounted) return;
-    await ref.read(occasionsRepoProvider).delete(occasion.id);
+    final repo = ref.read(occasionsRepoProvider);
+    await repo.delete(occasion.id);
+    // A group goes with its last occasion.
+    final group = occasion.groupId;
+    final groupGone = group != null && !(await repo.groups()).any((g) => g.id == group);
     if (!mounted) return;
     showToast(context, '${occasion.name} deleted');
+    // The pages open, the top one (this form) last.
+    final open = [for (final m in router.routerDelegate.currentConfiguration.matches) m.matchedLocation];
+    final under = open.length >= 3 ? open[open.length - 3] : null;
     // This form, and the occasion's page under it.
     if (router.canPop()) router.pop();
     if (router.canPop()) router.pop();
+    // And the group's page under those, now empty.
+    if (groupGone && under == Routes.occasionGroup(group) && router.canPop()) router.pop();
   }
 
   @override

@@ -118,8 +118,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final latest = monthKey(now.year, now.month);
     final key = monthKey(_ym.year, _ym.month);
     final first = monthStart(_ym.year, _ym.month);
-    final lastPast = math.min(monthEnd(_ym.year, _ym.month), today);
-    final monthTotal = index?.sum(first, lastPast) ?? 0;
+    // The whole month, as on Home: an expense dated later counts too.
+    final last = monthEnd(_ym.year, _ym.month);
+    final monthTotal = index?.sum(first, last) ?? 0;
     final bottom = MediaQuery.paddingOf(context).bottom;
     // The pocket in use, under the title, once there are two or more pockets.
     final pocketLine = ref.watch(pocketLineProvider);
@@ -228,7 +229,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               _Legend(
                                 // "K = thousand" only when a cell of this month uses K.
                                 amounts: settings.calendarAmounts &&
-                                    (index?.dayTotals(first, lastPast).values.any(
+                                    (index?.dayTotals(first, last).values.any(
                                               (v) => fmt.short(v).endsWith('K'),
                                             ) ??
                                         false),
@@ -424,8 +425,7 @@ class _MonthGrid extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final cells = monthCells(ym.year, ym.month, settings.firstDayOfWeek);
     final first = monthStart(ym.year, ym.month);
-    final lastPast = math.min(monthEnd(ym.year, ym.month), today);
-    final totals = index?.dayTotals(first, lastPast) ?? const <int, int>{};
+    final totals = index?.dayTotals(first, monthEnd(ym.year, ym.month)) ?? const <int, int>{};
     final steps = heatSteps(totals.values);
     final weeks = (cells.length / 7).ceil();
     final week = math.min(
@@ -452,7 +452,9 @@ class _MonthGrid extends ConsumerWidget {
                         day: day,
                         value: v,
                         level: heatLevel(v, steps),
-                        future: day > today,
+                        // A day still to come is dimmed and cannot be
+                        // chosen, unless an expense is dated on it.
+                        future: day > today && v == 0,
                         today: day == today,
                         selected: day == selected,
                         showAmount: settings.calendarAmounts,
