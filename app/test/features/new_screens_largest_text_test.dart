@@ -7,9 +7,11 @@ import 'package:spill_the_bills/features/home/pocket_button.dart';
 import 'package:spill_the_bills/router.dart';
 import 'package:spill_the_bills/state/settings.dart';
 
+import '../support/board.dart' show settleFor;
 import '../support/occasion_samples.dart';
 import '../support/reminder_samples.dart';
 import '../support/shots.dart';
+import '../support/text_cut.dart' show lastLineWords, noteText;
 import '../support/text_fit.dart';
 
 /// Reminders, Occasions, All expenses, the emoji picker and the budget page
@@ -88,6 +90,27 @@ void main() {
       await closeApp(tester, db);
     });
   }
+
+  testWidgets('the two sheets of a bill that is due fit at the largest text', (tester) async {
+    final db = await open(tester, Routes.reminders);
+    await tester.tap(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')));
+    await settleFor(tester);
+    expect(find.text('2,470 on Oct 12'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(cut(tester), isEmpty);
+    expect(
+      lastLineWords(tester, noteText('Is the payment already in your expenses?')).length,
+      greaterThanOrEqualTo(2),
+    );
+    await tester.tapAt(const Offset(180, 60));
+    await settle(tester);
+    await tester.tap(find.text('Electric Bill'));
+    await settleFor(tester);
+    expect(find.text('Paid, already added'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(cut(tester), isEmpty);
+    await closeApp(tester, db);
+  });
 
   testWidgets('the pocket panel with occasions fits at the largest text', (tester) async {
     final db = await open(tester, Routes.home);

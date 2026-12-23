@@ -196,7 +196,7 @@ no "this month" limit, back or forward (Home, Calendar, Charts, the pop-ups).
 | `showMonthPicker(context, {required int year, required int month, label = 'Month to show'})` | `Future<(int year, int month)?>` |
 | `showAppDialog(context, {required title, required actionLabel, Widget? titleWidget, String? boldLine, String? quietLine, Widget? extra, cancelLabel, destructive = false, String? tickLabel})` | `Future<bool>` true = action. `tickLabel` = tick box that unlocks the action (Delete all, Delete pocket) |
 | `showOptionSheet<T>(context, {required title, String? message, required List<SheetOption<T>> options, required T? current})` | `Future<T?>`; `SheetOption({value, label, note, trailing, tabular})` |
-| `showAppSheet<T>(context, {required WidgetBuilder builder})` + `AppSheet({title, message, headerTrailing, children})` + `SheetActionRow({icon, label, onTap, destructive})` | any sheet (Receipt photo) |
+| `showAppSheet<T>(context, {required WidgetBuilder builder})` + `AppSheet({title, message, headerTrailing, children})` + `SheetActionRow({icon, label, detail, onTap, destructive})` | any sheet (Receipt photo) |
 | `showAppPopup<T>(context, {required builder})` + `AppPopupCard({child, padding = 20, width = 312})` | any centred pop-up (Custom range) |
 | `showToast(context, message, {VoidCallback? onUndo, Duration? duration, double bottom = 88})`, `hideToast()` | toast with optional Undo (4 s / 6 s) |
 | `toastOverlay(context)`, `showToastOn(overlay, message, {...})` | a toast after an await that may remove the widget asking (take the overlay first) |
@@ -328,6 +328,10 @@ follow. Providers: `remindersProvider`, `dueRemindersProvider`,
 A sync never schedules everything again: `planNotifications` says what
 should be there, `notificationChanges` what differs from what the phone
 holds (both in `reminders/reminder_notifications.dart`, plain data).
+"Paid" anywhere goes through `payReminder(context, ref, reminder)`
+(`features/reminders/reminder_parts.dart`), which asks "Add the expense" or
+"Already added". `paymentsSince(r)` and `paymentAmong(spent, r, categoryName)`
+(`reminder_logic.dart`) find the expense it shows.
 
 **LearnedWordsRepo** (`learnedWordsRepoProvider`): `learn(word, categoryId)`,
 `learnAll(words, categoryId)`, `lookup(words)` -> `Map<word, id>`,

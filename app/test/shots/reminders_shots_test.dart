@@ -21,7 +21,7 @@ void main() {
     await takeShot(tester, 'reminders_tab');
 
     await tester.tap(find.text('Electric Bill'));
-    await settle(tester);
+    await settleFor(tester);
     await takeShot(tester, 'reminders_due_sheet');
     await tester.tapAt(const Offset(180, 60));
     await settle(tester);
@@ -45,11 +45,28 @@ void main() {
     await takeShot(tester, 'reminders_home');
 
     await tester.tap(find.widgetWithText(Pill, 'Paid').first);
+    await settleFor(tester);
+    await takeShot(tester, 'reminders_paid_sheet');
+    await tester.tap(find.text('Add the expense'));
     await settle(tester);
     await takeShot(tester, 'reminders_pay');
     await tester.tap(find.text('Save'));
     await settleFor(tester);
     await takeShot(tester, 'reminders_paid');
+    hideToast();
+    await closeApp(tester, db);
+  });
+
+  testWidgets('a bill already entered: the sheet shows it, then the toast', (tester) async {
+    final db = await sampleDatabase(tester);
+    await tester.runAsync(() => fillSampleReminders(db));
+    await pumpApp(tester, db: db);
+    await tester.tap(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')));
+    await settleFor(tester);
+    await takeShot(tester, 'reminders_already_sheet');
+    await tester.tap(find.text('Already added'));
+    await settleFor(tester);
+    await takeShot(tester, 'reminders_already_done');
     hideToast();
     await closeApp(tester, db);
   });

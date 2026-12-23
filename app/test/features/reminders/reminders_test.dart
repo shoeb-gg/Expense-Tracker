@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spill_the_bills/core/days.dart';
@@ -363,6 +364,48 @@ void main() {
     });
   });
 
+  group('a payment already entered', () {
+    Expense spent({int id = 1, required int day, String note = '', int amount = 234000}) => Expense(
+      id: id,
+      pocketId: 1,
+      categoryId: 6,
+      amount: amount,
+      note: note,
+      day: day,
+      createdAt: DateTime(2026, 10, 1),
+      updatedAt: DateTime(2026, 10, 1),
+    );
+
+    test('is looked for from the day after the bill was last due', () {
+      final monthly = _bill(nextDue: dayOf(2026, 10, 18));
+      expect(paymentsSince(monthly), dayOf(2026, 9, 19));
+      final last = _bill(nextDue: dayOf(2026, 3, 31)).copyWith(monthDay: const Value(31));
+      expect(paymentsSince(last), dayOf(2026, 3, 1), reason: 'the 31st was February 28');
+      final weekly = monthly.copyWith(repeat: ReminderRepeat.weekly.index);
+      expect(paymentsSince(weekly), dayOf(2026, 10, 12));
+      final daily = monthly.copyWith(repeat: ReminderRepeat.daily.index);
+      expect(paymentsSince(daily), dayOf(2026, 10, 18));
+    });
+
+    test('a bill named after its category: the latest expense there', () {
+      final bill = _bill(nextDue: dayOf(2026, 10, 18));
+      final newest = spent(id: 2, day: dayOf(2026, 10, 15), note: 'October');
+      final older = spent(day: dayOf(2026, 10, 2));
+      expect(paymentAmong([newest, older], bill, 'Electric bill '), newest);
+      expect(paymentAmong(const [], bill, 'Electric Bill'), isNull);
+    });
+
+    test('a bill with a name of its own: its name in the title, or its usual amount', () {
+      final bill = _bill(name: 'Netflix', amount: 50000, nextDue: dayOf(2026, 10, 18));
+      final other = spent(id: 3, day: dayOf(2026, 10, 16), note: 'Spotify');
+      final named = spent(id: 2, day: dayOf(2026, 10, 15), note: 'netflix october', amount: 55000);
+      final same = spent(day: dayOf(2026, 10, 12), amount: 50000);
+      expect(paymentAmong([other, named, same], bill, 'Online Subscriptions'), named);
+      expect(paymentAmong([other, same], bill, 'Online Subscriptions'), same);
+      expect(paymentAmong([other], bill, 'Online Subscriptions'), isNull);
+    });
+  });
+
   group('the Reminders tab', () {
     testWidgets('lists what is due and what comes up; the bell wears a dot', (tester) async {
       final db = await sampleDatabase(tester);
@@ -404,12 +447,15 @@ void main() {
   });
 
   group('paying and skipping', () {
-    testWidgets('Paid opens Add expense filled in; Save adds it and moves the bill on', (tester) async {
+    testWidgets('Paid, Add the expense: filled in; Save adds it and moves the bill on', (tester) async {
       final db = await sampleDatabase(tester);
       final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
       final phone = FakeReminderNotifications();
       await pumpApp(tester, db: db, location: Routes.reminders, notifications: phone);
       await tester.tap(find.bySemanticsLabel(RegExp('Mark Internet Bill as paid')));
+      await settleFor(tester);
+      expect(find.byType(AddScreen), findsNothing, reason: 'it asks first');
+      await tester.tap(find.text('Add the expense'));
       await settle(tester);
       final add = tester.widget<AddScreen>(find.byType(AddScreen));
       expect(add.reminderId, ids['Internet Bill']);
@@ -441,6 +487,8 @@ void main() {
       final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
       await pumpApp(tester, db: db, location: Routes.reminders);
       await tester.tap(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')));
+      await settleFor(tester);
+      await tester.tap(find.text('Add the expense'));
       await settle(tester);
       expect(find.text('6,765'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
@@ -453,13 +501,88 @@ void main() {
       await closeApp(tester, db);
     });
 
+    testWidgets('Paid, Already added: the bill moves on, nothing is added, with Undo', (tester) async {
+      // Reported on 2026-12-24: the bill was already entered, and Paid only
+      // led to entering it again.
+      final db = await sampleDatabase(tester);
+      final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
+      final phone = FakeReminderNotifications();
+      await pumpApp(tester, db: db, notifications: phone);
+      final electric = (await tester.runAsync(() => RemindersRepo(db).get(ids['Electric Bill']!)))!;
+      await tester.runAsync(
+        () => ExpensesRepo(db).add(
+          pocketId: electric.pocketId,
+          categoryId: electric.categoryId,
+          amount: 234000,
+          day: sampleToday - 1,
+        ),
+      );
+      final count = await tester.runAsync(() => ExpensesRepo(db).count(1));
+      await tester.tap(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')));
+      await settleFor(tester);
+      expect(noteText('Is the payment already in your expenses?'), findsOneWidget);
+      expect(find.text('2,340 on Oct 17'), findsOneWidget);
+
+      await tester.tap(find.text('Already added'));
+      await settleFor(tester);
+      expect(find.byType(AddScreen), findsNothing);
+      expect(find.text('Electric Bill paid'), findsOneWidget);
+      expect(find.text('Next reminder: Nov 18'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')), findsNothing);
+      expect(await tester.runAsync(() => ExpensesRepo(db).count(1)), count, reason: 'nothing is added');
+      var r = await tester.runAsync(() => RemindersRepo(db).get(ids['Electric Bill']!));
+      expect(r!.nextDue, dayOf(2026, 11, 18));
+      final next = phone.scheduled.firstWhere((p) => p.title == 'Electric Bill is due today');
+      expect(next.when, DateTime(2026, 11, 18, 9));
+
+      await tester.tap(find.text('Undo'));
+      await settleFor(tester);
+      r = await tester.runAsync(() => RemindersRepo(db).get(ids['Electric Bill']!));
+      expect(r!.nextDue, sampleToday);
+      expect(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')), findsOneWidget);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('Paid with no payment found still offers Already added; closing it changes nothing', (tester) async {
+      final db = openTestDatabase();
+      final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
+      await pumpApp(tester, db: db, location: Routes.reminders);
+      await tester.tap(find.bySemanticsLabel(RegExp('Mark Electric Bill as paid')));
+      await settleFor(tester);
+      expect(find.text('Already added'), findsOneWidget);
+      expect(find.textContaining(' on Oct'), findsNothing);
+      await tester.tapAt(const Offset(180, 60));
+      await settle(tester);
+      expect(find.text('Already added'), findsNothing);
+      final r = await tester.runAsync(() => RemindersRepo(db).get(ids['Electric Bill']!));
+      expect(r!.nextDue, sampleToday);
+      await closeApp(tester, db);
+    });
+
+    testWidgets('the sheet of the row can mark it paid without an expense too', (tester) async {
+      final db = await sampleDatabase(tester);
+      final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
+      await pumpApp(tester, db: db, location: Routes.reminders);
+      final count = await tester.runAsync(() => ExpensesRepo(db).count(1));
+      await tester.tap(find.text('Electric Bill'));
+      await settleFor(tester);
+      await tester.tap(find.text('Paid, already added'));
+      await settleFor(tester);
+      expect(find.text('Electric Bill paid'), findsOneWidget);
+      expect(await tester.runAsync(() => ExpensesRepo(db).count(1)), count);
+      final r = await tester.runAsync(() => RemindersRepo(db).get(ids['Electric Bill']!));
+      expect(r!.nextDue, dayOf(2026, 11, 18));
+      hideToast();
+      await closeApp(tester, db);
+    });
+
     testWidgets('a tap on the row offers Skip this time, with Undo', (tester) async {
       final db = await sampleDatabase(tester);
       final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
       await pumpApp(tester, db: db, location: Routes.reminders);
       final count = await tester.runAsync(() => ExpensesRepo(db).count(1));
       await tester.tap(find.text('Electric Bill'));
-      await settle(tester);
+      await settleFor(tester);
       expect(find.text('Paid, add the expense'), findsOneWidget);
       expect(find.text('Edit reminder'), findsOneWidget);
       expect(find.text('Due today. Usually 6,765.'), findsOneWidget);
@@ -496,9 +619,9 @@ void main() {
     await settleFor(tester);
     expect(find.text('1 to pay'), findsOneWidget);
 
-    repo.gate = Completer<void>();
     await tester.tap(find.text('Electric Bill'));
-    await settle(tester);
+    await settleFor(tester);
+    repo.gate = Completer<void>();
     await tester.tap(find.text('Skip this time'));
     for (var i = 0; i < 20 && find.text('Due now').evaluate().isNotEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -705,7 +828,7 @@ void main() {
   });
 
   group('a tap on a notification', () {
-    testWidgets('Paid opens Add expense for that bill; Skip skips it', (tester) async {
+    testWidgets('Paid asks on Reminders, then opens Add expense; Skip skips it', (tester) async {
       final db = await sampleDatabase(tester);
       final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
       final phone = FakeReminderNotifications();
@@ -713,6 +836,9 @@ void main() {
       expect(phone.scheduled, isNotEmpty, reason: 'scheduled when the app starts');
 
       phone.tap(ids['Electric Bill']!, ReminderTapAction.paid);
+      await settleFor(tester);
+      expect(find.byType(RemindersScreen), findsOneWidget);
+      await tester.tap(find.text('Add the expense'));
       await settleFor(tester);
       expect(tester.widget<AddScreen>(find.byType(AddScreen)).reminderId, ids['Electric Bill']);
       await tester.tap(find.text('Cancel'));
@@ -723,6 +849,23 @@ void main() {
       await settleFor(tester);
       final r = await tester.runAsync(() => RemindersRepo(db).get(ids['Internet Bill']!));
       expect(r!.nextDue, dayOf(2026, 11, 15));
+      await closeApp(tester, db);
+    });
+
+    testWidgets('Paid, Already added: marked paid with a toast, also when the tap opened the app', (tester) async {
+      final db = await sampleDatabase(tester);
+      final ids = (await tester.runAsync(() => fillSampleReminders(db)))!;
+      final phone = FakeReminderNotifications(launch: ReminderTap(ids['Electric Bill']!, ReminderTapAction.paid));
+      await pumpApp(tester, db: db, notifications: phone);
+      await settleFor(tester);
+      expect(find.byType(RemindersScreen), findsOneWidget);
+      await tester.tap(find.text('Already added'));
+      await settleFor(tester);
+      expect(find.text('Electric Bill paid'), findsOneWidget);
+      expect(find.byType(AddScreen), findsNothing);
+      final r = await tester.runAsync(() => RemindersRepo(db).get(ids['Electric Bill']!));
+      expect(r!.nextDue, dayOf(2026, 11, 18));
+      hideToast();
       await closeApp(tester, db);
     });
 

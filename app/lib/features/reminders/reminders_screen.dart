@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/text_wrap.dart';
 import '../../data/db.dart';
 import '../../router.dart';
 import '../../state/providers.dart';
@@ -17,7 +18,7 @@ import 'reminder_parts.dart';
 
 /// The Reminders tab (`/reminders`): the bills that are due, the ones coming
 /// up, and Add reminder. A due bill reminds every day until it is marked
-/// paid, which adds the expense.
+/// paid (which can add the expense) or skipped.
 class RemindersScreen extends ConsumerWidget {
   const RemindersScreen({super.key});
 
@@ -118,9 +119,11 @@ class RemindersScreen extends ConsumerWidget {
                             title: 'How reminders work',
                             bodyPadding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                             child: Text(
-                              'On the day a bill is due you get a notification. '
-                              'It comes back every day until you mark the bill '
-                              'paid, which adds the expense for you.',
+                              keepLastWordsTogether(
+                                'On the day a bill is due you get a notification. '
+                                'It comes back every day until you mark the bill '
+                                'paid. The app can then add the expense for you.',
+                              ),
                               style: AppText.body.copyWith(color: c.text2),
                             ),
                           ),

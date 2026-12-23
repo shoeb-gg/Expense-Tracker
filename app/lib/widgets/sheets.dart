@@ -268,19 +268,30 @@ class SheetActionRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.detail,
     this.destructive = false,
   });
 
   final IconData icon;
   final String label;
+
+  /// A quiet second line under [label]; the row is then 68 px high.
+  final String? detail;
   final VoidCallback onTap;
   final bool destructive;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final text = Text(
+      label,
+      style: AppText.rowTitle.copyWith(
+        color: destructive ? c.bad : c.text,
+        fontWeight: destructive ? FontWeight.w700 : FontWeight.w600,
+      ),
+    );
     return SizedBox(
-      height: 56,
+      height: detail == null ? 56 : 68,
       child: Pressable(
         onTap: onTap,
         color: c.tile,
@@ -292,13 +303,21 @@ class SheetActionRow extends StatelessWidget {
               Icon(icon, size: 22, color: destructive ? c.bad : c.accent),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  label,
-                  style: AppText.rowTitle.copyWith(
-                    color: destructive ? c.bad : c.text,
-                    fontWeight: destructive ? FontWeight.w700 : FontWeight.w600,
-                  ),
-                ),
+                child: detail == null
+                    ? text
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          text,
+                          Text(
+                            detail!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.tabular(AppText.sub).copyWith(color: c.text3),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),

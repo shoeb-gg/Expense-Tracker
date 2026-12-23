@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/days.dart';
+import '../../core/format.dart';
+import '../../core/text_wrap.dart';
 import '../../data/db.dart';
 import '../../router.dart';
 import '../../state/providers.dart';
@@ -64,35 +67,47 @@ class ToastCheck extends StatelessWidget {
   }
 }
 
-/// Opens Add expense filled in from [reminder]; saving there marks it paid.
-void payReminder(BuildContext context, Reminder reminder) {
-  unawaited(context.push(Routes.add(reminder: reminder.id)));
-}
+/// What the user said about a bill: add its payment as an expense, the
+/// payment is in the app already, skip it this time, or edit the reminder.
+enum _DueChoice { add, alreadyAdded, skip, edit }
 
-/// Skips [reminder] this time (it comes back the next time), with Undo.
-Future<void> skipReminder(BuildContext context, WidgetRef ref, Reminder reminder) async {
-  final actions = ref.read(reminderActionsProvider);
-  final repo = ref.read(remindersRepoProvider);
-  final today = ref.read(todayProvider);
-  // Skipping the last bill due removes its row (and this context) while
-  // the skip finishes; the toast goes on the overlay, which stays.
-  final overlay = toastOverlay(context);
-  final before = await actions.markDone(reminder.id);
-  if (before == null) return;
-  final next = (await repo.get(reminder.id))?.nextDue;
-  showToastOn(
-    overlay,
-    '${reminder.name} skipped',
-    detail: next == null ? null : 'Next reminder: ${nextLabel(next, today)}',
-    onUndo: () => unawaited(actions.undoDone(before)),
+/// "Paid" on [reminder]: asks whether to add the expense or whether it is in
+/// the app already, so a payment entered by hand is not entered twice.
+Future<void> payReminder(BuildContext context, WidgetRef ref, Reminder reminder) async {
+  final entered = await _enteredPayment(ref, reminder);
+  if (!context.mounted) return;
+  final choice = await showAppSheet<_DueChoice>(
+    context,
+    builder: (sheet) => AppSheet(
+      title: reminder.name,
+      message: keepLastWordsTogether('Is the payment already in your expenses?'),
+      children: [
+        SheetActionRow(
+          icon: Symbols.add_rounded,
+          label: 'Add the expense',
+          onTap: () => Navigator.of(sheet).pop(_DueChoice.add),
+        ),
+        SheetActionRow(
+          icon: Symbols.check_rounded,
+          label: 'Already added',
+          detail: entered,
+          onTap: () => Navigator.of(sheet).pop(_DueChoice.alreadyAdded),
+        ),
+      ],
+    ),
   );
+  if (choice == null || !context.mounted) return;
+  await _act(context, ref, reminder, choice);
 }
 
-/// What a tap on a bill that is due offers: Paid, Skip this time, Edit.
+/// What a tap on a bill that is due offers: Paid (with or without adding the
+/// expense), Skip this time, Edit.
 Future<void> showDueReminderSheet(BuildContext context, WidgetRef ref, Reminder reminder) async {
   final fmt = ref.read(amountFormatProvider);
   final today = ref.read(todayProvider);
   final usual = reminder.amount == null ? '' : ' Usually ${fmt.format(reminder.amount!)}.';
+  final entered = await _enteredPayment(ref, reminder);
+  if (!context.mounted) return;
   final choice = await showAppSheet<_DueChoice>(
     context,
     builder: (sheet) => AppSheet(
@@ -100,9 +115,15 @@ Future<void> showDueReminderSheet(BuildContext context, WidgetRef ref, Reminder 
       message: '${dueLabel(reminder, today)}.$usual',
       children: [
         SheetActionRow(
-          icon: Symbols.check_rounded,
+          icon: Symbols.add_rounded,
           label: 'Paid, add the expense',
-          onTap: () => Navigator.of(sheet).pop(_DueChoice.paid),
+          onTap: () => Navigator.of(sheet).pop(_DueChoice.add),
+        ),
+        SheetActionRow(
+          icon: Symbols.check_rounded,
+          label: 'Paid, already added',
+          detail: entered,
+          onTap: () => Navigator.of(sheet).pop(_DueChoice.alreadyAdded),
         ),
         SheetActionRow(
           icon: Symbols.skip_next_rounded,
@@ -118,21 +139,72 @@ Future<void> showDueReminderSheet(BuildContext context, WidgetRef ref, Reminder 
     ),
   );
   if (choice == null || !context.mounted) return;
+  await _act(context, ref, reminder, choice);
+}
+
+/// The expense that looks like the payment of [reminder], in words ("2,340
+/// on Oct 15"), or null when none is found.
+Future<String?> _enteredPayment(WidgetRef ref, Reminder reminder) async {
+  final fmt = ref.read(amountFormatProvider);
+  final today = ref.read(todayProvider);
+  final expenses = ref.read(expensesRepoProvider);
+  final category = await ref.read(categoriesRepoProvider).get(reminder.categoryId);
+  final spent = await expenses.listRange(
+    reminder.pocketId,
+    paymentsSince(reminder),
+    today,
+    categoryId: reminder.categoryId,
+  );
+  final payment = paymentAmong(spent, reminder, category?.name ?? '');
+  if (payment == null) return null;
+  final day = payment.day;
+  return '${fmt.format(payment.amount)} on ${sameYear(day, today) ? monthDay(day) : mediumDate(day)}';
+}
+
+Future<void> _act(BuildContext context, WidgetRef ref, Reminder reminder, _DueChoice choice) async {
   switch (choice) {
-    case _DueChoice.paid:
-      payReminder(context, reminder);
+    case _DueChoice.add:
+      // Add expense filled in from the bill; saving there marks it paid.
+      unawaited(context.push(Routes.add(reminder: reminder.id)));
+    case _DueChoice.alreadyAdded:
+      await _moveOn(context, ref, reminder, '${reminder.name} paid', leading: const ToastCheck());
     case _DueChoice.skip:
-      await skipReminder(context, ref, reminder);
+      await _moveOn(context, ref, reminder, '${reminder.name} skipped');
     case _DueChoice.edit:
       unawaited(context.push(Routes.editReminder(reminder.id)));
   }
 }
 
-enum _DueChoice { paid, skip, edit }
+/// Moves [reminder] on to its next time without adding an expense, and says
+/// so with [message] and Undo.
+Future<void> _moveOn(
+  BuildContext context,
+  WidgetRef ref,
+  Reminder reminder,
+  String message, {
+  Widget? leading,
+}) async {
+  final actions = ref.read(reminderActionsProvider);
+  final repo = ref.read(remindersRepoProvider);
+  final today = ref.read(todayProvider);
+  // The last bill due takes its row (and this context) with it while this
+  // finishes; the toast goes on the overlay, which stays.
+  final overlay = toastOverlay(context);
+  final before = await actions.markDone(reminder.id);
+  if (before == null) return;
+  final next = (await repo.get(reminder.id))?.nextDue;
+  showToastOn(
+    overlay,
+    message,
+    detail: next == null ? null : 'Next reminder: ${nextLabel(next, today)}',
+    leading: leading,
+    onUndo: () => unawaited(actions.undoDone(before)),
+  );
+}
 
 /// A bill that is due: its category tile, its name, "Due today" or how late
-/// with the usual amount, and the Paid pill. A tap on the row offers Paid,
-/// Skip this time and Edit.
+/// with the usual amount, and the Paid pill (see [payReminder]). A tap on the
+/// row offers Paid, Skip this time and Edit.
 class DueReminderRow extends ConsumerWidget {
   const DueReminderRow({super.key, required this.reminder, required this.divider});
 
@@ -157,7 +229,7 @@ class DueReminderRow extends ConsumerWidget {
         tone: PillTone.accent,
         leading: Icon(Symbols.check_rounded, size: 18, color: c.onFill),
         semanticLabel: 'Mark ${reminder.name} as paid',
-        onTap: () => payReminder(context, reminder),
+        onTap: () => unawaited(payReminder(context, ref, reminder)),
       ),
       divider: divider,
       semanticLabel: '${reminder.name}, $label',

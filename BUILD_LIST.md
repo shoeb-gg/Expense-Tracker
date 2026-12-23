@@ -99,7 +99,7 @@ Dropped at first. Brought back on 2026-11-14 as "Pockets". The user chose the na
 - [ ] ~~Notification shortcut~~ - Dropped.
 - [ ] ~~Month start day~~ - Dropped. Months run 1st to last day.
 - [ ] ~~Daily reminder~~ - Dropped.
-- [x] Bill reminders - Daily, weekly or monthly, at a time of day; "Paid" adds the expense. (Added 2026-12-02.)
+- [x] Bill reminders - Daily, weekly or monthly, at a time of day; "Paid" adds the expense, or marks a bill that is already entered. (Added 2026-12-02, changed 2026-12-24.)
 - [x] Clear cache.
 
 ## Batch 15 - Security and data
@@ -244,5 +244,6 @@ Dropped at first. Brought back on 2026-11-14 as "Pockets". The user chose the na
   - **Checked and left alone:** lists already build only the rows on screen; tabs not on screen do no work; the month queries take 2 to 3 ms at 16,000 expenses.
   - After it, on the phone: Charts shows the same totals, the reminders are still set, and a backup made with the new code is the same as the one before it.
 - **Version 2.0.0 (decided 2026-12-03).** The user named the new version 2.0.0, not 1.3.0: "so many new features and improvements were added to the app". The release before it on GitHub is 1.1.0, so 2.0.0 brings bill reminders, Occasions, All expenses, the emoji library, the new bottom bar, the budget page, the app review's fixes and the speed review. Released on GitHub on 2026-12-03 (tag `Spill-the-Bills-2.0.0`). The user publishes each release in the browser, with the two files `app/tool/release.ps1` builds. A version number is never changed without the user saying so.
+- **Paid on a bill already entered (2026-12-24).** The user had entered the electric bill by hand, and "Paid" only led to entering it again. "Paid" (on Home, on Reminders and on the notification) now asks: "Add the expense" or "Already added". The second marks the bill paid and adds nothing, with Undo, and shows the matching expense when there is one ("2,340 on Dec 15"). A tap on the bill's row has both choices too, above "Skip this time". Offered and not built: asking "Mark the reminder as paid too?" when the expense is entered by hand.
 - **Postponed:** AI assistant, PDF and photo import, the monthly PDF report.
 - **Only if ever needed:** an iPhone version and Play Store testing. The user doesn't use an iPhone.

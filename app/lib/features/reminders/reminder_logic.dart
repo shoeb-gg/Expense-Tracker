@@ -47,6 +47,36 @@ int firstDueOf(Reminder r, int from) =>
 /// weeks late does not make last week's turn due at once.
 int nextDueAfterDone(Reminder r, int today) => firstDueOf(r, math.max(r.nextDue, today) + 1);
 
+/// The day after [r] was last due before its due day: an expense from then
+/// on can be the payment of the bill that is due now.
+int paymentsSince(Reminder r) {
+  switch (repeatOf(r)) {
+    case ReminderRepeat.daily:
+      return r.nextDue;
+    case ReminderRepeat.weekly:
+      return r.nextDue - 6;
+    case ReminderRepeat.monthly:
+      final due = yearMonthOfDay(r.nextDue);
+      final before = addMonths(due.year, due.month, -1);
+      final onDay = math.min((r.monthDay ?? 1).clamp(1, 31), daysInMonth(before.year, before.month));
+      return dayOf(before.year, before.month, onDay) + 1;
+  }
+}
+
+/// The expense in [spent] (the bill's category and pocket since
+/// [paymentsSince], newest first) that looks like the payment of [r], or
+/// null. A bill named after its category ([categoryName]): the newest one.
+/// A bill with a name of its own ("Netflix" in Online Subscriptions): one
+/// with that name in its title, or of the usual amount.
+Expense? paymentAmong(List<Expense> spent, Reminder r, String categoryName) {
+  final name = r.name.trim().toLowerCase();
+  final whole = name == categoryName.trim().toLowerCase();
+  for (final e in spent) {
+    if (whole || e.note.toLowerCase().contains(name) || e.amount == r.amount) return e;
+  }
+  return null;
+}
+
 /// Whether [r] is due (and stays due until it is paid or skipped).
 bool isDue(Reminder r, int today) => today >= r.nextDue;
 

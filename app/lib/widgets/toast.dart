@@ -41,8 +41,11 @@ void showToast(
 
 /// Where toasts go. Take it before an await when the widget asking may be
 /// gone by then (a row that its own action removes), then [showToastOn].
+/// [context] may also be the app's navigator itself, which holds the overlay
+/// instead of sitting under it.
 OverlayState toastOverlay(BuildContext context) =>
-    Overlay.of(context, rootOverlay: true);
+    Overlay.maybeOf(context, rootOverlay: true) ??
+    Navigator.of(context, rootNavigator: true).overlay!;
 
 /// [showToast] on an [overlay] taken earlier with [toastOverlay].
 void showToastOn(

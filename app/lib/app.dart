@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'features/reminders/reminder_parts.dart';
 import 'reminders/reminder_notifications.dart';
 import 'router.dart';
 import 'state/backup.dart';
@@ -63,7 +64,8 @@ class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
   }
 
   /// A notification was tapped: the Reminders tab, then what its button
-  /// asked for ("Paid" opens Add expense filled in; "Skip this time" skips).
+  /// asked for ("Paid" asks whether to add the expense, as the Paid button
+  /// there does; "Skip this time" skips).
   /// An expense being added or edited asks "Discard?" first; "Keep
   /// editing" stays there (a skip is still done).
   Future<void> _onReminderTap(ReminderTap tap) async {
@@ -73,9 +75,13 @@ class _SpillTheBillsAppState extends ConsumerState<SpillTheBillsApp> {
     if (!await ref.read(leaveGuardProvider).mayLeave() || !mounted) return;
     final router = ref.read(routerProvider);
     router.go(Routes.reminders);
-    if (tap.action == ReminderTapAction.paid) {
-      unawaited(router.push(Routes.add(reminder: tap.reminderId)));
-    }
+    if (tap.action != ReminderTapAction.paid) return;
+    final reminder = await ref.read(remindersRepoProvider).get(tap.reminderId);
+    // The sheet opens over Reminders, once that is on screen.
+    await WidgetsBinding.instance.endOfFrame;
+    final navigator = router.routerDelegate.navigatorKey.currentContext;
+    if (reminder == null || !mounted || navigator == null || !navigator.mounted) return;
+    await payReminder(navigator, ref, reminder);
   }
 
   @override

@@ -39,7 +39,7 @@ Write down what you spend and see where your money goes. Everything stays on you
 - 👛 **Pockets.** Keep money apart, for example Home, Trip and Work. Each pocket has its own expenses. You can move an expense to another pocket later.
 - 🏖️ **Occasions.** For one-time spending like a trip or a wedding gift. Start one, add its expenses, and see what it cost in total, by category and day by day. Its expenses stay out of your monthly totals. Finish it when it is over; you can open it again any time. Occasions sit in groups, like Tour or Gifts, and each group has its own page.
 - 🗂️ **All expenses.** One month of everything together: every pocket and every occasion, with one total and where it went.
-- 🔔 **Bill reminders.** Set a bill to come daily, weekly or monthly, at the time you choose. Your phone reminds you every day until you mark it paid, and paying adds the expense for you.
+- 🔔 **Bill reminders.** Set a bill to come daily, weekly or monthly, at the time you choose. Your phone reminds you every day until you mark it paid. The app can then add the expense for you, or you can say it is already added.
 - 📷 **Receipt photos.** Add a photo to an expense, from the camera or from your gallery.
 - 📤 **Export and import.** Save your expenses as an Excel or CSV file. Bring expenses in from a CSV, Excel or JSON file.
 - 🎭 **Three colour themes,** each in dark and light. In Settings, choose Dark, Light or System (System follows your phone).
