@@ -27,6 +27,7 @@ CSS px on a 360 px phone = Flutter logical px).
 | All tests | `flutter test` |
 | Only screenshots | `flutter test test/shots` (PNGs in `build/shots/`) |
 | One file | `flutter test test/core/format_test.dart` |
+| Parts at the same time | `flutter test --exclude-tags shots --dart-define=TEST_PART=a <folders>`, with another letter for each part: parts with the same defines share one compile cache file and can break each other |
 | Analyzer | `flutter analyze` |
 | Regenerate Drift code | `dart run build_runner build --delete-conflicting-outputs --force-jit` |
 | Test SQLite DLL (once) | `powershell -ExecutionPolicy Bypass -File tool/get_sqlite_dll.ps1` |

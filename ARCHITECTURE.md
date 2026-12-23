@@ -7,6 +7,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". The 
 - **1.1.0** (2026-11-19): category budgets and the Google Drive backup. The newest release on GitHub until 2.0.0.
 - **1.2.0** (2026-12-02): bill reminders, Occasions, All expenses, the emoji library and the bottom bar with Insights. Installed on the user's phone only, never released.
 - **2.0.0** (2026-12-03): the budget page, groups in the pocket button, the fixes of the app review and the speed review. The user chose 2.0.0 over 1.3.0: "so many new features and improvements were added to the app". Released on GitHub the same day.
+- **After 2.0.0** (2026-12-24): "Paid" on a bill asks whether the expense is already added. Installed on the user's phone, still as 2.0.0 (version code 4), and not in the 2.0.0 files on GitHub.
 - The number after `+` in `pubspec.yaml` (the version code) goes up by one with every version a phone gets; a phone refuses a lower one.
 
 ## Platform
@@ -98,7 +99,7 @@ Decisions for the Expense Tracker app. The app is called "Spill the Bills". The 
 - **Receipt photos:** stored compressed in the app's private folder on the phone. Included in Drive backups.
 - **Analytics / tracking / crash services:** none. Nothing leaves the phone except the user's own Drive backup.
 - **Internet:** not required. The app works fully offline; the optional Google Drive backup is the only online part.
-- **Testing:** about 1,240 automated tests (totals, dates, amounts, import, type-to-add parsing, and the screens themselves), plus about 200 screenshot tests for the look. Bug fixes start with a failing test.
+- **Testing:** about 1,250 automated tests (totals, dates, amounts, import, type-to-add parsing, and the screens themselves), plus about 200 screenshot tests for the look. Bug fixes start with a failing test.
 - **App review** (2026-12-03): every area was read and tried for mistakes; about thirty fixes, each with its test. The list is in BUILD_LIST.md.
 
 ## Speed (reviewed 2026-12-03)

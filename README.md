@@ -61,6 +61,10 @@ Added since version 1.1:
 - 🛠️ About thirty fixes from a full check of the app. One example: the app now moves on to the new day by itself when it stays open overnight.
 - ⚡ A backup no longer holds up the app while it packs receipt photos, and Charts and Calendar read a long history about ten times faster.
 
+Added after 2.0, and not in the 2.0.0 download yet:
+
+- 🔔 **Paid** on a bill asks whether to add the expense or whether you have already added it, so you do not have to enter it twice.
+
 ## 🔒 Privacy
 
 - 🚫 **No sign-up.** There is no account to make. Google sign-in is only for the backup, and only if you turn it on.
